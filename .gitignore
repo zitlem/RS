@@ -1,0 +1,4 @@
+.session.json
+*.log
+cloudflared.exe
+*.part
