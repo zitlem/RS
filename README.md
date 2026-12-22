@@ -42,6 +42,26 @@ line again.
 Only if the helper needs to change system settings: open PowerShell as administrator, or
 on Mac and Linux end the line with `| sudo bash`.
 
+## Local mode, without Cloudflare
+
+When you are on the same network, or you both use [Tailscale](https://tailscale.com), RSD can
+be reached directly. The link is ready at once.
+
+```powershell
+$env:RSD_LAN=1; irm https://github.com/zitlem/RSD/releases/latest/download/rsd.ps1 | iex
+```
+
+```sh
+curl -fsSL https://github.com/zitlem/RSD/releases/latest/download/rsd.sh | bash -s -- -lan
+```
+
+- A Tailscale address gets an `http://` link; Tailscale already encrypts the connection.
+- A local network address gets an `https://` link with a certificate made for that run.
+  A browser warns about it; before going on, compare the certificate's SHA-256 with the one
+  in their window. `rsd connect` checks it itself, from the `#pin=` end of the link.
+- Windows or macOS may ask them to let RSD accept connections. On Windows that usually
+  needs an administrator.
+
 ## Help someone
 
 ### In a browser

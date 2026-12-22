@@ -29,7 +29,7 @@ func (h helper) transfer(method, route string, body io.Reader, size int64) (*htt
 	}
 	req.Header.Set("User-Agent", "rsd-helper")
 	req.Header.Set("X-Support-Token", session.Token)
-	response, err := (&http.Client{Transport: tunnelTransport}).Do(req)
+	response, err := (&http.Client{Transport: client.Transport}).Do(req)
 	if err != nil {
 		return nil, err
 	}

@@ -110,6 +110,10 @@ writes over another. Their window lists every file sent or taken. With the comma
 
 Do not end the session unless your user wants it ended.
 
+A link to a local address ("local mode") with `#pin=` on the end uses a certificate made
+for that run. Give `rsd connect` the whole link and it checks it. With curl, leave off the
+`#pin=` part and add `--insecure`.
+
 ## If something fails
 
 - 403 on other requests: access has ended, or someone else was let in with the code.

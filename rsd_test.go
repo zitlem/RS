@@ -168,7 +168,7 @@ func TestPage(t *testing.T) {
 }
 
 func TestShareMessage(t *testing.T) {
-	got := shareMessage("https://a-b.trycloudflare.com", "ABCD-2345")
+	got := shareMessage("ABCD-2345", "https://a-b.trycloudflare.com")
 	want := "https://a-b.trycloudflare.com\nCode: ABCD-2345\nInstructions: https://a-b.trycloudflare.com/agent.md\n"
 	if got != want {
 		t.Fatalf("%q", got)
