@@ -146,7 +146,7 @@ func (s *session) handler() http.Handler {
 	mux.HandleFunc("GET /shot", s.picture)
 	mux.HandleFunc("POST /input", s.control)
 	files := page()
-	for _, path := range []string{"GET /{$}", "GET /app.js", "GET /touch.js", "GET /style.css"} {
+	for _, path := range []string{"GET /{$}", "GET /app.js", "GET /touch.js", "GET /style.css", "GET /agent.md"} {
 		mux.Handle(path, files)
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "not found") })

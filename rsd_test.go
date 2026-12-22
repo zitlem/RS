@@ -161,7 +161,7 @@ func TestNewCodeAndLink(t *testing.T) {
 func TestPage(t *testing.T) {
 	_, server, _ := testSession(true)
 	defer server.Close()
-	for path, part := range map[string]string{"/": "Enter the code", "/app.js": "X-Support-Token", "/touch.js": "Touchpad", "/style.css": "color-scheme"} {
+	for path, part := range map[string]string{"/": "Enter the code", "/app.js": "X-Support-Token", "/touch.js": "Touchpad", "/agent.md": "X-Support-Token", "/style.css": "color-scheme"} {
 		status, body := call(t, "GET", server.URL+path, "", "")
 		want(t, status, 200, body, part)
 	}

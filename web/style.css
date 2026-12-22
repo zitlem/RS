@@ -4,6 +4,7 @@ body { margin: 0; font: 15px/1.4 system-ui, sans-serif; }
 [hidden] { display: none !important; }
 #join { max-width: 22rem; margin: 15vh auto; padding: 0 1rem; }
 input, textarea, button { font: inherit; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 6px; }
+.small { font-size: 12px; opacity: .65; }
 #join input { width: 100%; margin-bottom: .6rem; text-transform: uppercase; }
 main { display: flex; flex-direction: column; height: var(--height, 100dvh); padding: .7rem; }
 header { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .5rem; }
