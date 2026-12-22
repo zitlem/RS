@@ -52,6 +52,14 @@ and close it when you are done.
 - **Screen** (Windows, Mac and X11 Linux): see and control their computer. Untick **Control** to only
   watch. Between a Mac and a PC keyboard, Command and Ctrl swap, so shortcuts feel the same.
 - **Commands:** run one command at a time. Each starts fresh and has 90 seconds.
+- **Files:** look through their folders, click a file to download it, or send files to
+  the folder shown (up to 90 MB each). Nothing is written over.
+- **Send text** types whatever you paste, such as a link or a password, where their cursor is.
+- **Monitor** picks one screen when they have several.
+- **+30 min** asks them for more time, up to 4 hours in all. **End** closes the session.
+
+Closed the tab? Open the link and enter the same code. They are asked to let you in again,
+and the earlier connection is closed.
 
 On a phone the screen works as a touchpad:
 
@@ -85,7 +93,10 @@ On Windows, download `rsd-windows-amd64.exe` from the
 [latest release](https://github.com/zitlem/RSD/releases/latest). Send PowerShell to
 Windows and shell commands to Mac and Linux; `connect` says which.
 
-There is one helper per session: the browser, the terminal or an AI assistant.
+`./rsd get <their file>` takes a copy of a file, `./rsd put <your file>` sends one to their
+Downloads folder and `./rsd end` finishes the session.
+
+There is one helper at a time: the browser, the terminal or an AI assistant.
 
 ## Let an AI assistant help
 
@@ -106,7 +117,8 @@ Watch what an assistant does: text on their screen could try to steer it.
 - Nothing runs, and the screen is not looked at, until the person accepts.
 - Every command is shown in their window and saved to `rsd.log`, in `%LOCALAPPDATA%\RSD`
   on Windows and `~/.rsd` on Mac and Linux (`~/.rsd-root` with `sudo`).
-- What a person types and clicks on the screen is not logged.
+- Every file sent or taken is shown in their window. What is typed and clicked on the
+  screen is not logged.
 - Commands cannot ask for typing, so `sudo` fails unless RSD was started with it.
 - Windows blocks the screen and input on permission prompts and the lock screen, and
   input to programs running as administrator.

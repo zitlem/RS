@@ -45,8 +45,8 @@ function open(accepted) {
   $("join").hidden = true;
   $("shell").hidden = false;
   $("system").textContent = "Connected: " + session.system + ". Commands run in " + session.shell + ".";
-  $("tabs").hidden = !session.screen;
-  $("drive").hidden = !session.control;
+  $("tab-screen").hidden = !session.screen;
+  $("drive").hidden = $("paste").hidden = !session.control;
   $("canvas").classList.toggle("driving", driving());
   if (typeof buildBar === "function") buildBar(); // touch.js loads after a saved session opens
   tick();
@@ -55,8 +55,14 @@ function open(accepted) {
 }
 
 // watchLink notices when their window is closed or the tunnel drops.
+function notice(text) {
+  $("notice").textContent = text;
+  $("notice").hidden = !text;
+}
+
 async function watchLink() {
   let missed = 0;
+  let asked = false; // a question was on their screen
   while (session) {
     const reply = await call("alive").catch(() => null);
     if (!session) return;
@@ -64,6 +70,8 @@ async function watchLink() {
       missed = 0;
       session.ends = Date.now() + reply.body.seconds_left * 1000;
       $("ended").hidden = true;
+      if (asked && !reply.body.asking) notice("");
+      asked = reply.body.asking;
     } else if ((reply && reply.status === 403) || session.ends <= Date.now() || ++missed >= 3) {
       return finish();
     } else {
@@ -84,7 +92,8 @@ function finish() {
   $("ended").textContent = "Access has ended. To connect again, ask them for a new link and code.";
   $("ended").hidden = false;
   $("shell").classList.add("over");
-  $("command").disabled = $("go").disabled = true;
+  $("command").disabled = $("go").disabled = $("more").disabled = $("end").disabled = true;
+  notice("");
 }
 
 function tick() {
@@ -127,17 +136,27 @@ async function run(command) {
 
 // Screen view. It only asks while the tab is showing.
 let watching = 0;
+let offset = { x: 0, y: 0 }; // where the picture being shown is on their screen
+
+// monitors fills the picker once it is known how many there are.
+function monitors(count) {
+  const picker = $("monitor");
+  if (picker.length === count + 1) return;
+  picker.replaceChildren(new Option("All monitors", "0"));
+  for (let i = 1; i <= count; i++) picker.add(new Option("Monitor " + i, String(i)));
+  picker.hidden = count < 2;
+}
 
 function tab(name) {
   letGo();
-  const view = name === "screen";
-  $("view").hidden = !view;
-  $("commands").hidden = view;
-  $("tab-screen").setAttribute("aria-pressed", view);
-  $("tab-commands").setAttribute("aria-pressed", !view);
+  for (const [section, button] of [["view", "screen"], ["commands", "commands"], ["files", "files"]]) {
+    $(section).hidden = name !== button;
+    $("tab-" + button).setAttribute("aria-pressed", name === button);
+  }
+  $("wrap-label").hidden = name !== "commands";
   watching++;
-  if (view && session) watch(watching);
-  else $("command").focus();
+  if (name === "screen" && session) watch(watching);
+  else if (name === "commands") $("command").focus();
 }
 
 // draw paints one reply: width, height, tile count, then x, y, length and JPEG for each tile.
@@ -159,7 +178,7 @@ async function draw(data) {
 }
 
 async function watch(mine) {
-  let full = "?full=1";
+  let full = "&full=1";
   let since = Date.now();
   let updates = 0;
   let size = 0;
@@ -169,7 +188,7 @@ async function watch(mine) {
       continue;
     }
     try {
-      const response = await fetch("screen" + full, { headers: { "X-Support-Token": session.token }, cache: "no-store" });
+      const response = await fetch("screen?monitor=" + $("monitor").value + full, { headers: { "X-Support-Token": session.token }, cache: "no-store" });
       if (!response.ok) {
         const reason = (await response.json().catch(() => ({}))).error || "HTTP " + response.status;
         $("status").textContent = "No picture: " + reason + ".";
@@ -177,6 +196,8 @@ async function watch(mine) {
         await pause(1500);
         continue;
       }
+      offset = { x: Number(response.headers.get("X-Left")) || 0, y: Number(response.headers.get("X-Top")) || 0 };
+      monitors(Number(response.headers.get("X-Monitors")) || 1);
       const data = await response.arrayBuffer();
       if (mine !== watching) return;
       if (await draw(data)) updates++;
@@ -184,7 +205,7 @@ async function watch(mine) {
       size += data.byteLength;
     } catch {
       $("status").textContent = "No picture: could not reach the computer.";
-      full = "?full=1";
+      full = "&full=1";
       await pause(1500);
       continue;
     }
@@ -207,6 +228,7 @@ let pointer = { x: 0, y: 0 };
 const driving = () => Boolean(session && session.control && $("control").checked);
 
 function act(one) {
+  if ("x" in one) one = { ...one, x: one.x + offset.x, y: one.y + offset.y }; // from this picture to their screen
   const last = queue[queue.length - 1];
   if (one.t === "move" && last && last.t === "move") queue[queue.length - 1] = one; // only the newest position matters
   else queue.push(one);
@@ -315,6 +337,7 @@ $("control").addEventListener("change", () => {
   $("canvas").classList.toggle("driving", driving());
 });
 
+$("tab-files").addEventListener("click", () => tab("files"));
 $("tab-screen").addEventListener("click", () => tab("screen"));
 $("tab-commands").addEventListener("click", () => tab("commands"));
 $("actual").addEventListener("change", () => $("frame").classList.toggle("actual", $("actual").checked));

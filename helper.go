@@ -20,6 +20,9 @@ const usage = `Usage:
   rsd [-minutes 60]                   get help: show a link and a code
   rsd connect <link> <code>           help someone: connect to their computer
   rsd run "<command>" [timeout secs]  run a command there
+  rsd get <their file> [save as]      take a copy of a file
+  rsd put <your file> [their folder]  send a file (to their Downloads folder)
+  rsd end                             end the session
   rsd mcp                             give an AI assistant these as tools
 
 The helper can also just open the link in a browser and enter the code.
@@ -192,6 +195,12 @@ func (h helper) command(args []string) int {
 			return 2
 		}
 		code, err = h.run(args[1], seconds)
+	case args[0] == "get" && (len(args) == 2 || len(args) == 3):
+		code, err = h.get(args[1], append(args, "")[2])
+	case args[0] == "put" && (len(args) == 2 || len(args) == 3):
+		code, err = h.put(args[1], append(args, "")[2])
+	case args[0] == "end" && len(args) == 1:
+		code, err = h.end()
 	default:
 		fmt.Fprintln(h.errOut, usage)
 	}

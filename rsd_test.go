@@ -15,7 +15,7 @@ func testSession(accept bool) (*session, *httptest.Server, *strings.Builder) {
 	screen := &strings.Builder{}
 	s := &session{ctx: context.Background(), deadline: time.Now().Add(time.Minute), code: "ABCD2345",
 		log: &journal{file: screen}, state: "idle", run: runCommand,
-		ask: func(context.Context) bool { return accept }}
+		what: "in", started: time.Now(), ask: func(context.Context, string) bool { return accept }}
 	return s, httptest.NewServer(s.handler()), screen
 }
 
@@ -66,8 +66,6 @@ func TestAcceptThenRun(t *testing.T) {
 	want(t, status, 200, body, s.token)
 	status, body = call(t, "GET", server.URL+"/connect/wrong", "", "")
 	want(t, status, 404, body, "not found")
-	status, body = call(t, "POST", server.URL+"/connect", "", `{"code":"ABCD2345"}`)
-	want(t, status, 409, body, "already connected")
 	status, body = call(t, "POST", server.URL+"/run", "nope", `{"command":"echo hi"}`)
 	want(t, status, 403, body, "not allowed")
 	status, body = call(t, "POST", server.URL+"/run", s.token, `{"command":"echo hi"}`)
@@ -137,12 +135,12 @@ func TestLogHidesControlCharacters(t *testing.T) {
 func TestEarlyTypingDoesNotAccept(t *testing.T) {
 	reader, writer := io.Pipe()
 	defer writer.Close()
-	ask := prompter(reader, "in")
+	ask := prompter(reader)
 	io.WriteString(writer, "y\n") // typed before anyone connected
 	time.Sleep(50 * time.Millisecond)
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	if ask(ctx) {
+	if ask(ctx, "In?") {
 		t.Fatal("accepted from an early keypress")
 	}
 }
@@ -161,7 +159,7 @@ func TestNewCodeAndLink(t *testing.T) {
 func TestPage(t *testing.T) {
 	_, server, _ := testSession(true)
 	defer server.Close()
-	for path, part := range map[string]string{"/": "Enter the code", "/app.js": "X-Support-Token", "/touch.js": "Touchpad", "/agent.md": "X-Support-Token", "/style.css": "color-scheme"} {
+	for path, part := range map[string]string{"/": "Enter the code", "/app.js": "X-Support-Token", "/touch.js": "Touchpad", "/files.js": "browse", "/agent.md": "X-Support-Token", "/style.css": "color-scheme"} {
 		status, body := call(t, "GET", server.URL+path, "", "")
 		want(t, status, 200, body, part)
 	}

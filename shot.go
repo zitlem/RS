@@ -58,10 +58,7 @@ func shrink(img *image.RGBA, area image.Rectangle, edge int) *image.RGBA {
 }
 
 func (s *session) picture(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	allowed := s.state == "accepted" && equal(r.Header.Get("X-Support-Token"), s.token)
-	s.mu.Unlock()
-	if !allowed {
+	if !s.allowed(r) {
 		fail(w, 403, "not allowed")
 		return
 	}
@@ -71,7 +68,7 @@ func (s *session) picture(w http.ResponseWriter, r *http.Request) {
 	}
 	s.viewing.Lock()
 	defer s.viewing.Unlock()
-	if s.ctx.Err() != nil || !time.Now().Before(s.deadline) {
+	if s.over() {
 		fail(w, 403, "access has ended")
 		return
 	}
