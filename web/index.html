@@ -18,11 +18,18 @@
 </form>
 <main id="shell" hidden>
   <header><span id="system"></span>
-    <nav id="tabs" hidden><button type="button" id="tab-screen">Screen</button> <button type="button" id="tab-commands">Commands</button></nav>
-    <span><label><input type="checkbox" id="wrap"> Wrap</label> &nbsp; <span id="left"></span></span></header>
+    <nav id="tabs"><button type="button" id="tab-screen">Screen</button> <button type="button" id="tab-commands">Commands</button> <button type="button" id="tab-files">Files</button></nav>
+    <span><label id="wrap-label"><input type="checkbox" id="wrap"> Wrap</label> <span id="left"></span>
+      <button type="button" id="more" title="Ask them for 30 more minutes">+30 min</button> <button type="button" id="end">End</button></span></header>
+  <p id="notice" role="status" hidden></p>
   <p id="ended" role="alert" hidden></p>
   <section id="view" hidden>
-    <p><span id="status"></span> <label><input type="checkbox" id="actual"> Actual size</label> <label id="drive" hidden><input type="checkbox" id="control" checked> Control</label></p>
+    <p><span id="status"></span> <label><input type="checkbox" id="actual"> Actual size</label> <label id="drive" hidden><input type="checkbox" id="control" checked> Control</label>
+      <select id="monitor" aria-label="Monitor" hidden></select> <button type="button" id="paste" hidden>Send text</button></p>
+    <form id="paste-box" hidden>
+      <textarea id="paste-text" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Text to type on their computer" placeholder="Paste or write text here. It is typed where their cursor is."></textarea>
+      <button>Type it</button>
+    </form>
     <div id="frame"><canvas id="canvas" aria-label="Their screen" tabindex="0"></canvas><div id="cursor" hidden></div></div>
     <div id="bar" hidden>
       <div id="tools" class="row"></div>
@@ -31,6 +38,12 @@
       <div id="fnkeys" class="row" hidden></div>
     </div>
     <textarea id="typing" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type on their computer"></textarea>
+  </section>
+  <section id="files" hidden>
+    <form id="go-dir"><button type="button" id="up" title="Up one folder">↑</button> <input id="dir" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Folder"> <button>Open</button></form>
+    <p><label>Send files here: <input type="file" id="upload" multiple></label></p>
+    <p id="file-note" role="status"></p>
+    <div id="list"></div>
   </section>
   <section id="commands">
   <div id="screen" aria-live="polite"></div>
@@ -43,5 +56,6 @@
 </main>
 <script src="app.js"></script>
 <script src="touch.js"></script>
+<script src="files.js"></script>
 </body>
 </html>

@@ -34,7 +34,7 @@ may need your user's permission; the plain requests below need nothing but curl.
 ## Otherwise: plain HTTP
 
 LINK is the address you were given, without a path. CODE looks like ABCD-2345. There is
-one helper per session, and ten wrong codes lock it.
+one helper at a time, and ten wrong codes lock it.
 
 ### 1. Connect and wait for them to accept
 
@@ -91,8 +91,26 @@ Send a list of events (at most 200); they happen in order:
 
 Take another screenshot to check what happened.
 
+### Files
+
+    curl -s 'LINK/files?dir=' -H 'X-Support-Token: TOKEN'               # list a folder; empty is home
+    curl -s 'LINK/file?path=Downloads/log.txt' -H 'X-Support-Token: TOKEN' -o log.txt
+    curl -s 'LINK/file?name=fix.txt' -H 'X-Support-Token: TOKEN' --data-binary @fix.txt   # to Downloads
+
+Add `&dir=FOLDER` when sending to choose where. A file sent can be at most 90 MB and never
+writes over another. Their window lists every file sent or taken. With the command line:
+`./rsd get <their file>` and `./rsd put <your file> [their folder]`.
+
+### More time, and finishing
+
+    curl -s -X POST LINK/more -H 'X-Support-Token: TOKEN'   # asks them for 30 more minutes
+    curl -s -X POST LINK/end -H 'X-Support-Token: TOKEN'    # ends the session for good
+
+Do not end the session unless your user wants it ended.
+
 ## If something fails
 
-- 403 on /run, /shot or /input: access has ended. Ask for a new link and code.
-- 409 on /connect: someone is already connected.
+- 403 on other requests: access has ended, or someone else was let in with the code.
+- 409 on /connect: they are answering a question. Try again shortly.
+- If you lose your token, connect again with the same code. They are asked again.
 - The name does not resolve: a new link can take a few seconds. Try again.

@@ -1,0 +1,164 @@
+// What the helper can ask of the session itself: whether it is still on, more time, and to end it.
+package main
+
+import (
+	"context"
+	"net/http"
+	"runtime"
+	"time"
+)
+
+const moreTime = 30 * time.Minute
+
+// allowed reports whether the request comes from the helper who was let in.
+func (s *session) allowed(r *http.Request) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.token != "" && equal(r.Header.Get("X-Support-Token"), s.token)
+}
+
+func (s *session) ends() time.Time {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.deadline
+}
+
+func (s *session) over() bool { return s.ctx.Err() != nil || !time.Now().Before(s.ends()) }
+
+func (s *session) connect(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Code string `json:"code"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case s.wrong >= maxWrong:
+		fail(w, 429, "too many wrong codes; restart the tool")
+	case !equal(cleanCode(body.Code), s.code):
+		s.wrong++
+		fail(w, 403, "wrong code")
+	case s.asking:
+		fail(w, 409, "they are being asked a question; try again when they have answered")
+	default:
+		// Someone already let in can be replaced, but only if the person says yes again.
+		question := "Someone entered your code. Let them " + s.what + "?"
+		if s.token != "" {
+			question = "Someone entered your code again. Let them " + s.what + "? The earlier connection will be closed."
+		}
+		s.state, s.requestID, s.asking = "pending", secret(16), true
+		reply(w, 200, map[string]string{"request_id": s.requestID})
+		go s.decide(question)
+	}
+}
+
+func (s *session) decide(question string) {
+	yes := s.ask(s.ctx, question) && !s.over()
+	if yes && s.input != nil {
+		s.release() // nothing the earlier helper held stays pressed
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.asking = false
+	if yes {
+		s.state, s.token = "accepted", secret(32)
+		s.log.add("Helper ACCEPTED")
+	} else {
+		s.state = "denied"
+		s.log.add("Helper refused")
+	}
+}
+
+func (s *session) status(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// The request id is secret and known only to whoever sent the right code.
+	if s.requestID == "" || !equal(r.PathValue("id"), s.requestID) {
+		fail(w, 404, "not found")
+		return
+	}
+	if s.state != "accepted" {
+		reply(w, 200, map[string]string{"state": s.state})
+		return
+	}
+	reply(w, 200, map[string]any{
+		"state":        s.state,
+		"token":        s.token,
+		"seconds_left": int(time.Until(s.deadline).Seconds()),
+		"system":       runtime.GOOS + "/" + runtime.GOARCH,
+		"shell":        shellName,
+		"screen":       s.grab != nil,
+		"control":      s.input != nil,
+	})
+}
+
+// alive lets the helper's page notice that access has ended.
+func (s *session) alive(w http.ResponseWriter, r *http.Request) {
+	if !s.allowed(r) || s.over() {
+		fail(w, 403, "access has ended")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	reply(w, 200, map[string]any{"seconds_left": int(time.Until(s.deadline).Seconds()), "asking": s.asking})
+}
+
+// more asks the person for another half hour. The answer shows up in seconds_left.
+func (s *session) more(w http.ResponseWriter, r *http.Request) {
+	if !s.allowed(r) || s.over() {
+		fail(w, 403, "access has ended")
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	last := s.started.Add(maxMinutes * time.Minute)
+	switch {
+	case s.asking:
+		fail(w, 409, "they are being asked a question already")
+	case !s.deadline.Before(last):
+		fail(w, 409, "access cannot last longer than 4 hours; start again after that")
+	default:
+		s.asking = true
+		reply(w, 202, map[string]string{"state": "pending"})
+		go s.extend(last)
+	}
+}
+
+func (s *session) extend(last time.Time) {
+	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Minute)
+	defer cancel()
+	yes := s.ask(ctx, "Your helper asks for 30 more minutes. Allow it?") && !s.over()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.asking = false
+	if !yes {
+		s.log.add("No extra time")
+		return
+	}
+	s.deadline = s.deadline.Add(moreTime)
+	if s.deadline.After(last) {
+		s.deadline = last
+	}
+	if s.timer != nil {
+		s.timer.Reset(time.Until(s.deadline))
+	}
+	s.log.add("Access now ends at %s", s.deadline.Format("15:04"))
+}
+
+// end lets the helper finish, which closes the tunnel and stops the program.
+func (s *session) end(w http.ResponseWriter, r *http.Request) {
+	if !s.allowed(r) {
+		fail(w, 403, "not allowed")
+		return
+	}
+	s.mu.Lock()
+	s.token = "" // nothing more is done for this helper
+	s.mu.Unlock()
+	s.log.add("The helper ended the session")
+	reply(w, 200, map[string]string{"state": "ended"})
+	if s.stop != nil {
+		time.AfterFunc(500*time.Millisecond, s.stop) // once the reply has gone
+	}
+}

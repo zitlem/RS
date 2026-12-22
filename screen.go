@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"encoding/binary"
 	"image"
+	"image/draw"
 	"image/jpeg"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -70,11 +72,27 @@ func pack(img *image.RGBA, areas []image.Rectangle) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+// monitor cuts one monitor out of the picture of them all, when asked for by number.
+func (s *session) monitor(img *image.RGBA, wanted string) (*image.RGBA, int, int, int) {
+	var areas []image.Rectangle
+	if s.monitors != nil {
+		areas = s.monitors()
+	}
+	n, err := strconv.Atoi(wanted)
+	if err != nil || n < 1 || n > len(areas) {
+		return img, 0, 0, max(1, len(areas))
+	}
+	area := areas[n-1].Intersect(img.Bounds())
+	if area.Empty() {
+		return img, 0, 0, len(areas)
+	}
+	out := image.NewRGBA(image.Rect(0, 0, area.Dx(), area.Dy()))
+	draw.Draw(out, out.Bounds(), img, area.Min, draw.Src)
+	return out, area.Min.X, area.Min.Y, len(areas)
+}
+
 func (s *session) screen(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	allowed := s.state == "accepted" && equal(r.Header.Get("X-Support-Token"), s.token)
-	s.mu.Unlock()
-	if !allowed {
+	if !s.allowed(r) {
 		fail(w, 403, "not allowed")
 		return
 	}
@@ -91,7 +109,7 @@ func (s *session) screen(w http.ResponseWriter, r *http.Request) {
 		s.log.add("Helper is looking at your screen")
 	}
 	for waited := time.Now(); ; {
-		if s.ctx.Err() != nil || !time.Now().Before(s.deadline) {
+		if s.over() {
 			fail(w, 403, "access has ended")
 			return
 		}
@@ -102,6 +120,7 @@ func (s *session) screen(w http.ResponseWriter, r *http.Request) {
 			fail(w, 503, err.Error())
 			return
 		}
+		now, left, top, count := s.monitor(now, r.URL.Query().Get("monitor"))
 		areas := changed(s.shown, now)
 		if len(areas) == 0 && time.Since(waited) < idleWait && r.Context().Err() == nil {
 			continue
@@ -113,6 +132,9 @@ func (s *session) screen(w http.ResponseWriter, r *http.Request) {
 		}
 		s.shown = now
 		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("X-Monitors", strconv.Itoa(count))
+		w.Header().Set("X-Left", strconv.Itoa(left)) // where this picture is on their screen
+		w.Header().Set("X-Top", strconv.Itoa(top))
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(data)
 		return

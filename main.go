@@ -23,7 +23,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -102,14 +102,20 @@ type session struct {
 	deadline time.Time
 	code     string
 	log      *journal
-	ask      func(context.Context) bool // asks the person at this computer
+	ask      func(ctx context.Context, question string) bool // asks the person at this computer
 	run      func(context.Context, string, time.Duration) result
 
 	mu        sync.Mutex
 	wrong     int
-	state     string // idle, pending, accepted or denied
+	state     string // the latest request to connect: idle, pending, accepted or denied
 	requestID string
-	token     string
+	token     string // the helper who is in now
+	asking    bool   // a question is on the screen
+	what      string // what a helper is let do, in the question's words
+	started   time.Time
+	timer     *time.Timer // ends access at the deadline
+	stop      func()      // ends access now
+	browsed   time.Time
 
 	running sync.Mutex // one command at a time
 
@@ -140,12 +146,17 @@ func (s *session) handler() http.Handler {
 	mux.HandleFunc("POST /connect", s.connect)
 	mux.HandleFunc("GET /connect/{id}", s.status)
 	mux.HandleFunc("GET /alive", s.alive)
+	mux.HandleFunc("POST /more", s.more)
+	mux.HandleFunc("POST /end", s.end)
+	mux.HandleFunc("GET /files", s.list)
+	mux.HandleFunc("GET /file", s.download)
+	mux.HandleFunc("POST /file", s.upload)
 	mux.HandleFunc("POST /run", s.command)
 	mux.HandleFunc("GET /screen", s.screen)
 	mux.HandleFunc("GET /shot", s.picture)
 	mux.HandleFunc("POST /input", s.control)
 	files := page()
-	for _, path := range []string{"GET /{$}", "GET /app.js", "GET /touch.js", "GET /style.css", "GET /agent.md"} {
+	for _, path := range []string{"GET /{$}", "GET /app.js", "GET /touch.js", "GET /files.js", "GET /style.css", "GET /agent.md"} {
 		mux.Handle(path, files)
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "not found") })
@@ -164,83 +175,8 @@ func decode(w http.ResponseWriter, r *http.Request, into any) bool {
 	return err == nil
 }
 
-func (s *session) connect(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Code string `json:"code"`
-	}
-	if !decode(w, r, &body) {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	switch {
-	case s.wrong >= maxWrong:
-		fail(w, 429, "too many wrong codes; restart the tool")
-	case !equal(cleanCode(body.Code), s.code):
-		s.wrong++
-		fail(w, 403, "wrong code")
-	case s.state == "accepted" || s.state == "pending":
-		fail(w, 409, "someone is already connected")
-	default:
-		s.state, s.requestID = "pending", secret(16)
-		reply(w, 200, map[string]string{"request_id": s.requestID})
-		go s.decide()
-	}
-}
-
-func (s *session) decide() {
-	yes := s.ask(s.ctx) && s.ctx.Err() == nil && time.Now().Before(s.deadline)
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if yes {
-		s.state, s.token = "accepted", secret(32)
-		s.log.add("Helper ACCEPTED")
-	} else {
-		s.state = "denied"
-		s.log.add("Helper refused")
-	}
-}
-
-func (s *session) status(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	// The request id is secret and known only to whoever sent the right code.
-	if s.requestID == "" || !equal(r.PathValue("id"), s.requestID) {
-		fail(w, 404, "not found")
-		return
-	}
-	if s.state != "accepted" {
-		reply(w, 200, map[string]string{"state": s.state})
-		return
-	}
-	reply(w, 200, map[string]any{
-		"state":        s.state,
-		"token":        s.token,
-		"seconds_left": int(time.Until(s.deadline).Seconds()),
-		"system":       runtime.GOOS + "/" + runtime.GOARCH,
-		"shell":        shellName,
-		"screen":       s.grab != nil,
-		"control":      s.input != nil,
-	})
-}
-
-// alive lets the helper's page notice that access has ended.
-func (s *session) alive(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	allowed := s.state == "accepted" && equal(r.Header.Get("X-Support-Token"), s.token)
-	s.mu.Unlock()
-	if !allowed || s.ctx.Err() != nil || !time.Now().Before(s.deadline) {
-		fail(w, 403, "access has ended")
-		return
-	}
-	reply(w, 200, map[string]int{"seconds_left": int(time.Until(s.deadline).Seconds())})
-}
-
 func (s *session) command(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	allowed := s.state == "accepted" && equal(r.Header.Get("X-Support-Token"), s.token)
-	s.mu.Unlock()
-	if !allowed {
+	if !s.allowed(r) {
 		fail(w, 403, "not allowed")
 		return
 	}
@@ -253,7 +189,7 @@ func (s *session) command(w http.ResponseWriter, r *http.Request) {
 	}
 	s.running.Lock()
 	defer s.running.Unlock()
-	if s.ctx.Err() != nil || !time.Now().Before(s.deadline) {
+	if s.over() {
 		fail(w, 403, "access has ended")
 		return
 	}
@@ -268,9 +204,9 @@ func (s *session) command(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, res)
 }
 
-// prompter returns the Accept question. Anything typed before the question is
-// asked is thrown away, so an early keypress cannot let someone in.
-func prompter(input io.Reader, what string) func(context.Context) bool {
+// prompter asks the person yes or no. Anything typed before a question is asked
+// is thrown away, so an early keypress cannot let someone in.
+func prompter(input io.Reader) func(context.Context, string) bool {
 	lines := make(chan string)
 	go func() {
 		scanner := bufio.NewScanner(input)
@@ -282,8 +218,8 @@ func prompter(input io.Reader, what string) func(context.Context) bool {
 		}
 		close(lines)
 	}()
-	return func(ctx context.Context) bool {
-		fmt.Printf("\nSomeone entered your code. Let them %s? (y/n): ", what)
+	return func(ctx context.Context, question string) bool {
+		fmt.Printf("\n%s (y/n): ", question)
 		select {
 		case line := <-lines:
 			answer := strings.ToLower(strings.TrimSpace(line))
@@ -332,11 +268,14 @@ func start(minutes int, dir string) error {
 		what, allows = "see your screen and control this computer", "see your screen and "+allows
 	}
 	missing := prepare()
-	deadline := time.Now().Add(time.Duration(minutes) * time.Minute)
-	ctx, cancel := context.WithDeadline(stopped, deadline)
+	started := time.Now()
+	length := time.Duration(minutes) * time.Minute
+	ctx, cancel := context.WithCancel(stopped)
 	defer cancel()
-	s := &session{ctx: ctx, deadline: deadline, code: newCode(), log: journal,
-		ask: prompter(os.Stdin, what), run: runCommand, grab: grabScreen, monitors: listMonitors, input: inputEvent, state: "idle"}
+	timer := time.AfterFunc(length, cancel)
+	defer timer.Stop()
+	s := &session{ctx: ctx, deadline: started.Add(length), code: newCode(), log: journal, what: what,
+		started: started, timer: timer, stop: cancel, ask: prompter(os.Stdin), run: runCommand, grab: grabScreen, monitors: listMonitors, input: inputEvent, state: "idle"}
 	if s.input != nil {
 		defer s.release()
 	}
@@ -364,7 +303,7 @@ func start(minutes int, dir string) error {
 
 	select {
 	case <-ctx.Done():
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		if stopped.Err() == nil && !time.Now().Before(s.ends()) {
 			journal.add("Time limit reached")
 		}
 	case <-tunnel.exited:
@@ -388,7 +327,7 @@ func main() {
 		}
 		return
 	}
-	if len(os.Args) > 1 && (os.Args[1] == "connect" || os.Args[1] == "run") {
+	if len(os.Args) > 1 && (slices.Contains([]string{"connect", "run", "get", "put", "end"}, os.Args[1])) {
 		h := helper{sessionFile: filepath.Join(home, ".rsd", "session.json"),
 			out: os.Stdout, errOut: os.Stderr, wait: 5 * time.Minute, pause: 2 * time.Second}
 		os.Exit(h.command(os.Args[1:]))
