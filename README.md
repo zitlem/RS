@@ -29,8 +29,8 @@ curl -fsSL https://github.com/zitlem/RSD/releases/latest/download/rsd.sh | bash
 
 1. It shows a **link** and a **code**. Send both to your helper.
 2. When it asks, type `y` to let them in.
-3. Close the window to end access. It also ends by itself after 60 minutes. For another
-   length, up to 240 minutes, end the line with `| bash -s -- -minutes 120`.
+3. Close the window to end access. It also ends by itself after 60 minutes. On Mac and Linux you can set another
+   length, up to 240 minutes: end the line with `| bash -s -- -minutes 120`.
 
 Only if the helper needs to change system settings: open PowerShell as administrator, or
 on Mac and Linux end the line with `| sudo bash`.
