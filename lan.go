@@ -17,6 +17,7 @@ import (
 	"net"
 	"net/http"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -146,6 +147,8 @@ func listenLocal(found []address, port int) (links []link, listeners []net.Liste
 		}
 		links, listeners = append(links, link{url, a.kind}), append(listeners, listener)
 	}
+	// Tailscale first: it works from anywhere and needs no certificate.
+	slices.SortStableFunc(links, func(a, b link) int { return strings.Compare(b.kind, a.kind) })
 	if len(listeners) == 0 {
 		return nil, nil, "", errors.New("found no local network or Tailscale address to listen on")
 	}
