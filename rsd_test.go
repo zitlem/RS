@@ -15,7 +15,7 @@ func testSession(accept bool) (*session, *httptest.Server, *strings.Builder) {
 	screen := &strings.Builder{}
 	s := &session{ctx: context.Background(), deadline: time.Now().Add(time.Minute), code: "ABCD2345",
 		log: &journal{file: screen}, state: "idle", run: runCommand,
-		ask: func(context.Context, bool) bool { return accept }}
+		ask: func(context.Context) bool { return accept }}
 	return s, httptest.NewServer(s.handler()), screen
 }
 
@@ -142,7 +142,7 @@ func TestEarlyTypingDoesNotAccept(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	if ask(ctx, false) {
+	if ask(ctx) {
 		t.Fatal("accepted from an early keypress")
 	}
 }
@@ -171,7 +171,7 @@ func TestPage(t *testing.T) {
 
 func TestShareMessage(t *testing.T) {
 	got := shareMessage("https://a-b.trycloudflare.com", "ABCD-2345")
-	want := "https://a-b.trycloudflare.com\nCode: ABCD-2345\nAI helper: read https://a-b.trycloudflare.com/agent.md first\n"
+	want := "https://a-b.trycloudflare.com\nCode: ABCD-2345\nInstructions: https://a-b.trycloudflare.com/agent.md\n"
 	if got != want {
 		t.Fatalf("%q", got)
 	}

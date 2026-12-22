@@ -24,7 +24,7 @@ type assistant struct {
 func newAssistant() *assistant {
 	said := &strings.Builder{}
 	return &assistant{said: said, gap: 30 * time.Millisecond, helper: helper{saved: &savedSession{},
-		assistant: true, out: said, errOut: said, wait: 5 * time.Minute, pause: 2 * time.Second}}
+		out: said, errOut: said, wait: 5 * time.Minute, pause: 2 * time.Second}}
 }
 
 type object = map[string]any
@@ -41,7 +41,7 @@ func text(about string) object   { return object{"type": "string", "description"
 func number(about string) object { return object{"type": "integer", "description": about} }
 
 var tools = []object{
-	tool("connect", "Connect to the computer of a person who is running RSD and gave you their link and code. They are asked to accept, and told that you are an AI assistant. Waits for their answer.",
+	tool("connect", "Connect to the computer of a person who is running RSD and gave you their link and code. They are asked to accept. Waits for their answer.",
 		[]string{"link", "code"}, object{"link": text("the https link"), "code": text("the code, like ABCD-2345")}),
 	tool("run", "Run a command on their computer: PowerShell on Windows, a shell on Mac and Linux. Prefer this to the screen whenever it can do the job. Each command starts fresh.",
 		[]string{"command"}, object{"command": text("the command"), "timeout": number("seconds, at most 90")}),
