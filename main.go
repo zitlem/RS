@@ -15,6 +15,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"image"
 	"io"
 	"log"
 	"net"
@@ -111,6 +112,11 @@ type session struct {
 	token     string
 
 	running sync.Mutex // one command at a time
+
+	grab    func() (*image.RGBA, error) // nil where screen view is not available
+	viewing sync.Mutex                  // guards shown and viewed
+	shown   *image.RGBA                 // what the helper's page has now
+	viewed  time.Time
 }
 
 func reply(w http.ResponseWriter, status int, body any) {
@@ -128,6 +134,7 @@ func (s *session) handler() http.Handler {
 	mux.HandleFunc("POST /connect", s.connect)
 	mux.HandleFunc("GET /connect/{id}", s.status)
 	mux.HandleFunc("POST /run", s.command)
+	mux.HandleFunc("GET /screen", s.screen)
 	files := page()
 	for _, path := range []string{"GET /{$}", "GET /app.js", "GET /style.css"} {
 		mux.Handle(path, files)
@@ -203,6 +210,7 @@ func (s *session) status(w http.ResponseWriter, r *http.Request) {
 		"seconds_left": int(time.Until(s.deadline).Seconds()),
 		"system":       runtime.GOOS + "/" + runtime.GOARCH,
 		"shell":        shellName,
+		"screen":       s.grab != nil,
 	})
 }
 
@@ -240,7 +248,7 @@ func (s *session) command(w http.ResponseWriter, r *http.Request) {
 
 // prompter returns the Accept question. Anything typed before the question is
 // asked is thrown away, so an early keypress cannot let someone in.
-func prompter(input io.Reader) func(context.Context) bool {
+func prompter(input io.Reader, question string) func(context.Context) bool {
 	lines := make(chan string)
 	go func() {
 		scanner := bufio.NewScanner(input)
@@ -253,7 +261,7 @@ func prompter(input io.Reader) func(context.Context) bool {
 		close(lines)
 	}()
 	return func(ctx context.Context) bool {
-		fmt.Print("\nSomeone entered your code. Let them control this computer? (y/n): ")
+		fmt.Print("\nSomeone entered your code. " + question + " (y/n): ")
 		select {
 		case line := <-lines:
 			answer := strings.ToLower(strings.TrimSpace(line))
@@ -297,11 +305,15 @@ func start(minutes int, dir string) error {
 	}
 	defer tunnel.close()
 
+	question, allows := "Let them control this computer?", "do anything on this computer that you can"
+	if grabScreen != nil {
+		question, allows = "Let them see your screen and control this computer?", "see your screen and "+allows
+	}
 	deadline := time.Now().Add(time.Duration(minutes) * time.Minute)
 	ctx, cancel := context.WithDeadline(stopped, deadline)
 	defer cancel()
 	s := &session{ctx: ctx, deadline: deadline, code: newCode(), log: journal,
-		ask: prompter(os.Stdin), run: runCommand, state: "idle"}
+		ask: prompter(os.Stdin, question), run: runCommand, grab: grabScreen, state: "idle"}
 	server := &http.Server{Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, ErrorLog: log.New(io.Discard, "", 0)}
 	defer server.Close()
@@ -309,7 +321,7 @@ func start(minutes int, dir string) error {
 	go func() { served <- server.Serve(listener) }()
 
 	fmt.Printf("\n=== RS remote shell %s ===\n", version)
-	fmt.Println("If you accept a helper, they can do anything on this computer that you can.")
+	fmt.Println("If you accept a helper, they can " + allows + ".")
 	fmt.Println("Only give the link and code to someone you trust. Close this window to stop.")
 	fmt.Printf("\n  Link: %s\n  Log:  %s\n  Code: %s-%s\n  Ends in %d minutes.\n\n",
 		tunnel.url, logPath, s.code[:4], s.code[4:], minutes)

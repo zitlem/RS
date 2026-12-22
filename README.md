@@ -30,7 +30,8 @@ on Mac and Linux end the line with `| sudo bash`.
 ## Help someone
 
 Open the link they sent in any browser, enter the code, and type commands once they
-accept. Nothing to install, so it works from a borrowed computer. On one you don't
+accept. On Windows you can also watch their screen (view only; Mac and Linux are
+commands only so far). Nothing to install, so it works from a borrowed computer. On one you don't
 trust, use a private window and close it when you're done.
 
 Or use a terminal. The same program is the helper's side. Download the one for your computer:
@@ -56,6 +57,7 @@ Each command may run for up to 90 seconds. To transfer a file, use a command.
 ## What it does and does not do
 
 - Nothing runs until the person at the computer accepts.
+- On Windows an accepted helper can see the screen. Their window says so before they accept.
 - Every command is shown in their window and saved to `rs.log`, in `%LOCALAPPDATA%\RS`
   on Windows and `~/.rs` on Mac and Linux (`~/.rs-root` with `sudo`).
 - Commands run in PowerShell on Windows and in bash on Mac and Linux. They cannot ask

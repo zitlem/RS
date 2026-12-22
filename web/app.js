@@ -31,7 +31,7 @@ async function connect(code) {
     if (reply.body.state === "denied") return "They said no.";
     if (reply.body.state === "accepted") {
       open({ token: reply.body.token, system: reply.body.system, shell: reply.body.shell,
-        ends: Date.now() + reply.body.seconds_left * 1000 });
+        screen: reply.body.screen, ends: Date.now() + reply.body.seconds_left * 1000 });
       return "";
     }
   }
@@ -45,8 +45,9 @@ function open(accepted) {
   $("join").hidden = true;
   $("shell").hidden = false;
   $("system").textContent = "Connected: " + session.system + ". Commands run in " + session.shell + ".";
+  $("tabs").hidden = !session.screen;
   tick();
-  $("command").focus();
+  tab(session.screen ? "screen" : "commands");
 }
 
 function tick() {
@@ -86,6 +87,80 @@ async function run(command) {
   }
   $("go").disabled = false;
 }
+
+// Screen view. It only asks while the tab is showing.
+let watching = 0;
+
+function tab(name) {
+  const view = name === "screen";
+  $("view").hidden = !view;
+  $("commands").hidden = view;
+  $("tab-screen").setAttribute("aria-pressed", view);
+  $("tab-commands").setAttribute("aria-pressed", !view);
+  watching++;
+  if (view) watch(watching);
+  else $("command").focus();
+}
+
+// draw paints one reply: width, height, tile count, then x, y, length and JPEG for each tile.
+async function draw(data) {
+  const bytes = new DataView(data);
+  const canvas = $("canvas");
+  const [width, height, count] = [0, 2, 4].map((at) => bytes.getUint16(at));
+  const tiles = [];
+  for (let at = 6, i = 0; i < count; i++) {
+    const [x, y, length] = [bytes.getUint16(at), bytes.getUint16(at + 2), bytes.getUint32(at + 4)];
+    tiles.push(createImageBitmap(new Blob([new Uint8Array(data, at + 8, length)], { type: "image/jpeg" })).then((picture) => [picture, x, y]));
+    at += 8 + length;
+  }
+  const ready = await Promise.all(tiles);
+  if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
+  for (const [picture, x, y] of ready) canvas.getContext("2d").drawImage(picture, x, y);
+  return count;
+}
+
+async function watch(mine) {
+  let full = "?full=1";
+  let since = Date.now();
+  let updates = 0;
+  let size = 0;
+  while (mine === watching && session.ends > Date.now()) {
+    if (document.hidden) {
+      await pause(500);
+      continue;
+    }
+    try {
+      const response = await fetch("screen" + full, { headers: { "X-Support-Token": session.token }, cache: "no-store" });
+      if (!response.ok) {
+        const reason = (await response.json().catch(() => ({}))).error || "HTTP " + response.status;
+        $("status").textContent = "No picture: " + reason + ".";
+        if (response.status === 403 || response.status === 404) return;
+        await pause(1500);
+        continue;
+      }
+      const data = await response.arrayBuffer();
+      if (mine !== watching) return;
+      if (await draw(data)) updates++;
+      full = "";
+      size += data.byteLength;
+    } catch {
+      $("status").textContent = "No picture: could not reach the computer.";
+      full = "?full=1";
+      await pause(1500);
+      continue;
+    }
+    const seconds = (Date.now() - since) / 1000;
+    if (seconds >= 2) {
+      $("status").textContent = (updates / seconds).toFixed(1) + " updates a second, " + Math.round(size / 1024 / seconds) + " KB/s.";
+      since = Date.now();
+      updates = size = 0;
+    }
+  }
+}
+
+$("tab-screen").addEventListener("click", () => tab("screen"));
+$("tab-commands").addEventListener("click", () => tab("commands"));
+$("actual").addEventListener("change", () => $("frame").classList.toggle("actual", $("actual").checked));
 
 $("join").addEventListener("submit", async (event) => {
   event.preventDefault();
