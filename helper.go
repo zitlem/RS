@@ -43,7 +43,8 @@ type helper struct {
 type savedSession struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
-	Shell string `json:"shell"` // what their commands run in
+	Shell string `json:"shell"`         // what their commands run in
+	Pin   string `json:"pin,omitempty"` // their certificate's fingerprint, in local mode
 }
 
 type httpError struct {
@@ -95,7 +96,11 @@ func stillWaiting(err error) bool {
 }
 
 func (h helper) connect(url, code string) (int, error) {
-	url = strings.TrimRight(url, "/")
+	url, pin, err := splitPin(url)
+	if err != nil {
+		return 1, err
+	}
+	client.Transport = pinnedTransport(pin)
 	var asked struct {
 		RequestID string `json:"request_id"`
 	}
@@ -133,7 +138,7 @@ func (h helper) connect(url, code string) (int, error) {
 		}
 		switch reply.State {
 		case "accepted":
-			if err := h.save(savedSession{url, reply.Token, reply.Shell}); err != nil {
+			if err := h.save(savedSession{url, reply.Token, reply.Shell, pin}); err != nil {
 				return 1, err
 			}
 			fmt.Fprintf(h.out, "Accepted. %d seconds left.\nTheir system: %s. Send %s commands.\n",
@@ -165,8 +170,12 @@ func (h helper) save(s savedSession) error {
 	return os.WriteFile(h.sessionFile, data, 0o600)
 }
 
-func (h helper) load() (savedSession, error) {
-	var session savedSession
+func (h helper) load() (session savedSession, err error) {
+	defer func() {
+		if err == nil {
+			client.Transport = pinnedTransport(session.Pin)
+		}
+	}()
 	if h.saved != nil {
 		return *h.saved, nil
 	}

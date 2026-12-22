@@ -9,10 +9,11 @@ import (
 	"time"
 )
 
-func shareMessage(link, code string) string {
-	return link + "\n" +
+func shareMessage(code string, links ...string) string {
+	base, _, _ := strings.Cut(links[0], pinMark)
+	return strings.Join(links, "\n") + "\n" +
 		"Code: " + code + "\n" +
-		"Instructions: " + link + "/agent.md\n"
+		"Instructions: " + base + "/agent.md\n"
 }
 
 // clipboards lists the programs that can copy, by system.

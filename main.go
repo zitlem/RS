@@ -249,7 +249,7 @@ func prompter(input io.Reader) func(context.Context, string) bool {
 	}
 }
 
-func start(minutes int, dir string) error {
+func start(minutes int, dir string, lan bool) error {
 	minutes = max(1, min(minutes, maxMinutes))
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -266,31 +266,42 @@ func start(minutes int, dir string) error {
 	stopped, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
-	cloudflared, err := findCloudflared(stopped, dir)
-	if err != nil {
-		return err
-	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return err
-	}
-	defer listener.Close()
+	var links []link
+	var listeners []net.Listener
+	var mark string
+	var exited chan struct{} // closed if the tunnel stops; local mode has none
+	ready := true
+	if lan {
+		if links, listeners, mark, err = listenLocal(localAddresses(), lanPort); err != nil {
+			return err
+		}
+	} else {
+		cloudflared, err := findCloudflared(stopped, dir)
+		if err != nil {
+			return err
+		}
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return err
+		}
+		listeners = []net.Listener{listener}
+		tunnel, err := openTunnel(stopped, cloudflared, "http://"+listener.Addr().String())
+		if err != nil {
+			return err
+		}
+		defer tunnel.close()
+		links, exited = []link{{url: tunnel.url}}, tunnel.exited
 
-	tunnel, err := openTunnel(stopped, cloudflared, "http://"+listener.Addr().String())
-	if err != nil {
-		return err
-	}
-	defer tunnel.close()
-
-	fmt.Println("Preparing your link. This can take a few minutes...")
-	ready := waitForName(stopped, strings.TrimPrefix(tunnel.url, "https://"), 4*time.Minute, 5*time.Second)
-	if stopped.Err() != nil {
-		return nil
-	}
-	select {
-	case <-tunnel.exited:
-		return errors.New("the Cloudflare tunnel stopped")
-	default:
+		fmt.Println("Preparing your link. This can take a few minutes...")
+		ready = waitForName(stopped, strings.TrimPrefix(tunnel.url, "https://"), 4*time.Minute, 5*time.Second)
+		if stopped.Err() != nil {
+			return nil
+		}
+		select {
+		case <-exited:
+			return errors.New("the Cloudflare tunnel stopped")
+		default:
+		}
 	}
 
 	what, allows := "control this computer", "do anything on this computer that you can"
@@ -312,13 +323,19 @@ func start(minutes int, dir string) error {
 	server := &http.Server{Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, ErrorLog: log.New(io.Discard, "", 0)}
 	defer server.Close()
-	served := make(chan error, 1)
-	go func() { served <- server.Serve(listener) }()
+	served := make(chan error, len(listeners))
+	for _, listener := range listeners {
+		go func() { served <- server.Serve(listener) }()
+	}
 
 	fmt.Printf("\n=== RSD remote shell desktop %s ===\n", version)
 	fmt.Println("If you accept a helper, they can " + allows + ".")
 	fmt.Println("Only give the link and code to someone you trust. Close this window to stop.")
-	message := shareMessage(tunnel.url, s.code[:4]+"-"+s.code[4:])
+	var urls []string
+	for _, l := range links {
+		urls = append(urls, l.url)
+	}
+	message := shareMessage(s.code[:4]+"-"+s.code[4:], urls...)
 	heading := "Select these lines and send them to your helper:"
 	if copyText(message) {
 		heading = "Copied. Paste this to your helper:"
@@ -327,6 +344,9 @@ func start(minutes int, dir string) error {
 	fmt.Printf("\n  Ends in %d minutes. Log: %s\n\n", minutes, logPath)
 	if !ready {
 		fmt.Printf("If the link does not open yet, wait a minute and try it again.\n\n")
+	}
+	if lan {
+		fmt.Print(localNotes(links, mark))
 	}
 	if missing != "" {
 		fmt.Printf("%s\n\n", missing)
@@ -339,7 +359,7 @@ func start(minutes int, dir string) error {
 		if stopped.Err() == nil && !time.Now().Before(s.ends()) {
 			journal.add("Time limit reached")
 		}
-	case <-tunnel.exited:
+	case <-exited:
 		err = errors.New("the Cloudflare tunnel stopped")
 	case err = <-served:
 	}
@@ -371,6 +391,7 @@ func main() {
 	}
 	minutes := flag.Int("minutes", 60, "how long access lasts (at most 240)")
 	dir := flag.String("dir", filepath.Join(home, ".rsd"), "folder for rsd.log and cloudflared")
+	lan := flag.Bool("lan", os.Getenv("RSD_LAN") == "1", "no Cloudflare: be reached over the local network or Tailscale")
 	showVersion := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *showVersion {
@@ -381,7 +402,7 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := start(*minutes, *dir); err != nil {
+	if err := start(*minutes, *dir, *lan); err != nil {
 		fmt.Fprintln(os.Stderr, "RSD:", err)
 		os.Exit(1)
 	}
