@@ -1,0 +1,191 @@
+// The helper's side: connect to the person's link, then send commands.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const usage = `Usage:
+  rs [-minutes 60]                   get help: show a link and a code
+  rs connect <link> <code>           help someone: connect to their computer
+  rs run "<command>" [timeout secs]  run a command there
+
+Send PowerShell to Windows and shell commands to Mac and Linux. "connect" says which.`
+
+// helper holds what the helper's commands need, so tests can replace it.
+type helper struct {
+	sessionFile string
+	out, errOut io.Writer
+	wait        time.Duration // how long to wait for the person to accept
+	pause       time.Duration
+}
+
+type savedSession struct {
+	URL   string `json:"url"`
+	Token string `json:"token"`
+}
+
+type httpError struct {
+	status int
+	body   string
+}
+
+func (e httpError) Error() string { return fmt.Sprintf("HTTP %d: %s", e.status, e.body) }
+
+var client = &http.Client{Timeout: 100 * time.Second}
+
+// request sends body as JSON, or a GET when there is none, and decodes the reply into out.
+func request(url, token string, body, out any) error {
+	method, content := "GET", io.Reader(nil)
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		method, content = "POST", bytes.NewReader(data)
+	}
+	req, err := http.NewRequest(method, url, content)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", "rs-helper")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Support-Token", token)
+	response, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != 200 {
+		text, _ := io.ReadAll(io.LimitReader(response.Body, 300))
+		return httpError{response.StatusCode, strings.TrimSpace(string(text))}
+	}
+	return json.NewDecoder(response.Body).Decode(out)
+}
+
+// stillWaiting is true when the Accept prompt has simply not been answered yet.
+func stillWaiting(err error) bool {
+	var status httpError
+	if errors.As(err, &status) {
+		return status.status == 524 // Cloudflare's "still waiting"
+	}
+	var network net.Error
+	return errors.As(err, &network) && network.Timeout()
+}
+
+func (h helper) connect(url, code string) (int, error) {
+	url = strings.TrimRight(url, "/")
+	var asked struct {
+		RequestID string `json:"request_id"`
+	}
+	if err := request(url+"/connect", "", map[string]string{"code": code}, &asked); err != nil {
+		return 1, err
+	}
+	fmt.Fprintln(h.out, "Waiting for them to accept...")
+	for deadline := time.Now().Add(h.wait); time.Now().Before(deadline); time.Sleep(h.pause) {
+		var reply struct {
+			State       string `json:"state"`
+			Token       string `json:"token"`
+			SecondsLeft int    `json:"seconds_left"`
+			System      string `json:"system"`
+			Shell       string `json:"shell"`
+		}
+		switch err := request(url+"/connect/"+asked.RequestID, "", nil, &reply); {
+		case stillWaiting(err):
+			continue
+		case err != nil:
+			return 1, err
+		}
+		switch reply.State {
+		case "accepted":
+			if err := h.save(savedSession{url, reply.Token}); err != nil {
+				return 1, err
+			}
+			fmt.Fprintf(h.out, "Accepted. %d seconds left.\nTheir system: %s. Send %s commands.\n",
+				reply.SecondsLeft, reply.System, reply.Shell)
+			return 0, nil
+		case "denied":
+			fmt.Fprintln(h.out, "Refused.")
+			return 1, nil
+		}
+	}
+	fmt.Fprintln(h.out, "No answer within five minutes.")
+	return 1, nil
+}
+
+// save keeps the token where only this user can read it.
+func (h helper) save(s savedSession) error {
+	if err := os.MkdirAll(filepath.Dir(h.sessionFile), 0o700); err != nil {
+		return err
+	}
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	os.Remove(h.sessionFile) // an old file keeps its old permissions
+	return os.WriteFile(h.sessionFile, data, 0o600)
+}
+
+func (h helper) run(command string, timeout int) (int, error) {
+	data, err := os.ReadFile(h.sessionFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return 1, errors.New(`not connected; use "rs connect <link> <code>" first`)
+	}
+	if err != nil {
+		return 1, err
+	}
+	var session savedSession
+	if err := json.Unmarshal(data, &session); err != nil {
+		return 1, err
+	}
+	var reply result
+	body := map[string]any{"command": command, "timeout": timeout}
+	if err := request(session.URL+"/run", session.Token, body, &reply); err != nil {
+		return 1, err
+	}
+	io.WriteString(h.out, reply.Stdout)
+	io.WriteString(h.errOut, reply.Stderr)
+	if reply.TimedOut {
+		return 124, nil
+	}
+	return reply.ExitCode, nil
+}
+
+// command handles "connect" and "run".
+func (h helper) command(args []string) int {
+	code, err := 2, error(nil)
+	switch {
+	case args[0] == "connect" && len(args) == 3:
+		code, err = h.connect(args[1], args[2])
+	case args[0] == "run" && len(args) == 2:
+		code, err = h.run(args[1], 60)
+	case args[0] == "run" && len(args) == 3:
+		seconds, bad := strconv.Atoi(args[2])
+		if bad != nil {
+			fmt.Fprintln(h.errOut, usage)
+			return 2
+		}
+		code, err = h.run(args[1], seconds)
+	default:
+		fmt.Fprintln(h.errOut, usage)
+	}
+	if err != nil {
+		fmt.Fprintln(h.errOut, "RS:", err)
+		var lookup *net.DNSError
+		if errors.As(err, &lookup) {
+			fmt.Fprintln(h.errOut, "A new link can take a few seconds to work. Try again.")
+		}
+	}
+	return code
+}

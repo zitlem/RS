@@ -330,14 +330,27 @@ func start(minutes int, dir string) error {
 }
 
 func main() {
-	minutes := flag.Int("minutes", 60, "how long access lasts (at most 240)")
 	home, _ := os.UserHomeDir()
+	if len(os.Args) > 1 && (os.Args[1] == "connect" || os.Args[1] == "run") {
+		h := helper{sessionFile: filepath.Join(home, ".rs", "session.json"),
+			out: os.Stdout, errOut: os.Stderr, wait: 5 * time.Minute, pause: 2 * time.Second}
+		os.Exit(h.command(os.Args[1:]))
+	}
+	flag.Usage = func() {
+		fmt.Fprintln(os.Stderr, usage+"\n\nOptions:")
+		flag.PrintDefaults()
+	}
+	minutes := flag.Int("minutes", 60, "how long access lasts (at most 240)")
 	dir := flag.String("dir", filepath.Join(home, ".rs"), "folder for rs.log and cloudflared")
 	showVersion := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println(version)
 		return
+	}
+	if flag.NArg() > 0 {
+		flag.Usage()
+		os.Exit(2)
 	}
 	if err := start(*minutes, *dir); err != nil {
 		fmt.Fprintln(os.Stderr, "RS:", err)

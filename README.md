@@ -29,13 +29,24 @@ on Mac and Linux end the line with `| sudo bash`.
 
 ## Help someone
 
-With `helper.py` (Python 3, no packages needed):
+The same program is the helper's side. Download the one for your computer:
 
 ```sh
-python3 helper.py connect <link> <code>
-python3 helper.py run "Get-ComputerInfo | Select-Object OsName"
+# Mac with Apple silicon. Others: rs-darwin-amd64, rs-linux-amd64, rs-linux-arm64, rs-linux-arm
+curl -fsSLo rs https://github.com/zitlem/RS/releases/latest/download/rs-darwin-arm64
+chmod +x rs
 ```
 
+On Windows, download `rs-windows-amd64.exe` from the
+[latest release](https://github.com/zitlem/RS/releases/latest). Then, with the link and
+code they sent you:
+
+```sh
+./rs connect <link> <code>
+./rs run "uname -a"
+```
+
+Send PowerShell to Windows and shell commands to Mac and Linux; `connect` says which.
 Each command may run for up to 90 seconds. To transfer a file, use a command.
 
 ## What it does and does not do
