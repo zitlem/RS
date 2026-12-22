@@ -168,3 +168,11 @@ func TestPage(t *testing.T) {
 	status, body := call(t, "GET", server.URL+"/nothing", "", "")
 	want(t, status, 404, body, "not found")
 }
+
+func TestShareMessage(t *testing.T) {
+	got := shareMessage("https://a-b.trycloudflare.com", "ABCD-2345")
+	want := "https://a-b.trycloudflare.com\nCode: ABCD-2345\nAI helper: read https://a-b.trycloudflare.com/agent.md first\n"
+	if got != want {
+		t.Fatalf("%q", got)
+	}
+}

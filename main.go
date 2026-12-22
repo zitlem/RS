@@ -354,8 +354,13 @@ func start(minutes int, dir string) error {
 	fmt.Printf("\n=== RSD remote shell desktop %s ===\n", version)
 	fmt.Println("If you accept a helper, they can " + allows + ".")
 	fmt.Println("Only give the link and code to someone you trust. Close this window to stop.")
-	fmt.Printf("\n  Link: %s\n  Log:  %s\n  Code: %s-%s\n  Ends in %d minutes.\n\n",
-		tunnel.url, logPath, s.code[:4], s.code[4:], minutes)
+	message := shareMessage(tunnel.url, s.code[:4]+"-"+s.code[4:])
+	heading := "Select these lines and send them to your helper:"
+	if copyText(message) {
+		heading = "Copied. Paste this to your helper:"
+	}
+	fmt.Printf("\n%s\n\n  %s\n", heading, strings.ReplaceAll(strings.TrimSpace(message), "\n", "\n  "))
+	fmt.Printf("\n  Ends in %d minutes. Log: %s\n\n", minutes, logPath)
 	journal.add("Waiting for the helper")
 	defer journal.add("Access ended")
 
