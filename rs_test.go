@@ -15,7 +15,7 @@ func testSession(accept bool) (*session, *httptest.Server, *strings.Builder) {
 	screen := &strings.Builder{}
 	s := &session{ctx: context.Background(), deadline: time.Now().Add(time.Minute), code: "ABCD2345",
 		log: &journal{file: screen}, state: "idle", run: runCommand,
-		ask: func(context.Context) bool { return accept }}
+		ask: func(context.Context, bool) bool { return accept }}
 	return s, httptest.NewServer(s.handler()), screen
 }
 
@@ -137,12 +137,12 @@ func TestLogHidesControlCharacters(t *testing.T) {
 func TestEarlyTypingDoesNotAccept(t *testing.T) {
 	reader, writer := io.Pipe()
 	defer writer.Close()
-	ask := prompter(reader, "Let them in?")
+	ask := prompter(reader, "in")
 	io.WriteString(writer, "y\n") // typed before anyone connected
 	time.Sleep(50 * time.Millisecond)
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	if ask(ctx) {
+	if ask(ctx, false) {
 		t.Fatal("accepted from an early keypress")
 	}
 }

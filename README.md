@@ -58,6 +58,20 @@ and pinch to zoom. The bar below has the keyboard and special keys.
 Send PowerShell to Windows and shell commands to Mac and Linux; `connect` says which.
 Each command may run for up to 90 seconds. To transfer a file, use a command.
 
+## Let an AI assistant help
+
+`rs mcp` offers the helper's side to an AI assistant through the Model Context Protocol.
+With Claude Code:
+
+```sh
+claude mcp add rs -- /full/path/to/rs mcp
+```
+
+Then give the assistant the link and code. It can run commands, and on Windows see the
+screen and use the mouse and keyboard. The person is told an AI assistant is asking (a
+label sent by the helper's program, not proof), and its clicks and keys show in their
+window. Watch what it does: text on their screen could try to steer it.
+
 ## What it does and does not do
 
 - Nothing runs until the person at the computer accepts.

@@ -102,7 +102,7 @@ type session struct {
 	deadline time.Time
 	code     string
 	log      *journal
-	ask      func(context.Context) bool // asks the person at this computer
+	ask      func(ctx context.Context, ai bool) bool // asks the person at this computer
 	run      func(context.Context, string, time.Duration) result
 
 	mu        sync.Mutex
@@ -110,13 +110,15 @@ type session struct {
 	state     string // idle, pending, accepted or denied
 	requestID string
 	token     string
+	ai        bool // the helper said it is an AI assistant
 
 	running sync.Mutex // one command at a time
 
-	grab    func() (*image.RGBA, error) // nil where screen view is not available
-	viewing sync.Mutex                  // guards shown and viewed
-	shown   *image.RGBA                 // what the helper's page has now
-	viewed  time.Time
+	grab     func() (*image.RGBA, error) // nil where screen view is not available
+	viewing  sync.Mutex                  // guards shown and viewed
+	shown    *image.RGBA                 // what the helper's page has now
+	monitors func() []image.Rectangle    // the main one first
+	viewed   time.Time
 
 	input   func(event) error // nil where control is not available
 	typing  sync.Mutex        // guards pressed and typed
@@ -141,6 +143,7 @@ func (s *session) handler() http.Handler {
 	mux.HandleFunc("GET /alive", s.alive)
 	mux.HandleFunc("POST /run", s.command)
 	mux.HandleFunc("GET /screen", s.screen)
+	mux.HandleFunc("GET /shot", s.picture)
 	mux.HandleFunc("POST /input", s.control)
 	files := page()
 	for _, path := range []string{"GET /{$}", "GET /app.js", "GET /touch.js", "GET /style.css"} {
@@ -164,7 +167,8 @@ func decode(w http.ResponseWriter, r *http.Request, into any) bool {
 
 func (s *session) connect(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Code string `json:"code"`
+		Code      string `json:"code"`
+		Assistant bool   `json:"assistant"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -180,14 +184,14 @@ func (s *session) connect(w http.ResponseWriter, r *http.Request) {
 	case s.state == "accepted" || s.state == "pending":
 		fail(w, 409, "someone is already connected")
 	default:
-		s.state, s.requestID = "pending", secret(16)
+		s.state, s.requestID, s.ai = "pending", secret(16), body.Assistant
 		reply(w, 200, map[string]string{"request_id": s.requestID})
-		go s.decide()
+		go s.decide(body.Assistant)
 	}
 }
 
-func (s *session) decide() {
-	yes := s.ask(s.ctx) && s.ctx.Err() == nil && time.Now().Before(s.deadline)
+func (s *session) decide(ai bool) {
+	yes := s.ask(s.ctx, ai) && s.ctx.Err() == nil && time.Now().Before(s.deadline)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if yes {
@@ -268,7 +272,7 @@ func (s *session) command(w http.ResponseWriter, r *http.Request) {
 
 // prompter returns the Accept question. Anything typed before the question is
 // asked is thrown away, so an early keypress cannot let someone in.
-func prompter(input io.Reader, question string) func(context.Context) bool {
+func prompter(input io.Reader, what string) func(context.Context, bool) bool {
 	lines := make(chan string)
 	go func() {
 		scanner := bufio.NewScanner(input)
@@ -280,8 +284,12 @@ func prompter(input io.Reader, question string) func(context.Context) bool {
 		}
 		close(lines)
 	}()
-	return func(ctx context.Context) bool {
-		fmt.Print("\nSomeone entered your code. " + question + " (y/n): ")
+	return func(ctx context.Context, ai bool) bool {
+		who, them := "Someone", "them"
+		if ai {
+			who, them = "An AI assistant", "it"
+		}
+		fmt.Printf("\n%s entered your code. Let %s %s? (y/n): ", who, them, what)
 		select {
 		case line := <-lines:
 			answer := strings.ToLower(strings.TrimSpace(line))
@@ -325,15 +333,15 @@ func start(minutes int, dir string) error {
 	}
 	defer tunnel.close()
 
-	question, allows := "Let them control this computer?", "do anything on this computer that you can"
+	what, allows := "control this computer", "do anything on this computer that you can"
 	if grabScreen != nil {
-		question, allows = "Let them see your screen and control this computer?", "see your screen and "+allows
+		what, allows = "see your screen and control this computer", "see your screen and "+allows
 	}
 	deadline := time.Now().Add(time.Duration(minutes) * time.Minute)
 	ctx, cancel := context.WithDeadline(stopped, deadline)
 	defer cancel()
 	s := &session{ctx: ctx, deadline: deadline, code: newCode(), log: journal,
-		ask: prompter(os.Stdin, question), run: runCommand, grab: grabScreen, input: inputEvent, state: "idle"}
+		ask: prompter(os.Stdin, what), run: runCommand, grab: grabScreen, monitors: listMonitors, input: inputEvent, state: "idle"}
 	if s.input != nil {
 		defer s.release()
 	}
@@ -370,6 +378,13 @@ func start(minutes int, dir string) error {
 
 func main() {
 	home, _ := os.UserHomeDir()
+	if len(os.Args) == 2 && os.Args[1] == "mcp" {
+		if err := newAssistant().serve(os.Stdin, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "RS:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && (os.Args[1] == "connect" || os.Args[1] == "run") {
 		h := helper{sessionFile: filepath.Join(home, ".rs", "session.json"),
 			out: os.Stdout, errOut: os.Stderr, wait: 5 * time.Minute, pause: 2 * time.Second}

@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"image"
+	"sync"
 	"syscall"
 	"unsafe"
 )
@@ -26,6 +27,8 @@ var (
 	gdiFlush           = gdi32.NewProc("GdiFlush")
 	deleteObject       = gdi32.NewProc("DeleteObject")
 	deleteDC           = gdi32.NewProc("DeleteDC")
+
+	enumDisplayMonitors = user32.NewProc("EnumDisplayMonitors")
 )
 
 type bitmapInfo struct {
@@ -122,4 +125,35 @@ func drawPointer(dc uintptr, left, top int32) {
 	}
 	x, y := info.x-left-int32(icon.xHotspot), info.y-top-int32(icon.yHotspot)
 	drawIconEx.Call(dc, uintptr(x), uintptr(y), info.cursor, 0, 0, 0, 0, 3) // DI_NORMAL
+}
+
+type rect struct{ left, top, right, bottom int32 }
+
+var (
+	monitorLock sync.Mutex
+	monitorList []rect
+	// Windows calls this once for each monitor. Callbacks cannot be freed, so there is one.
+	monitorFound = syscall.NewCallback(func(monitor, dc uintptr, area *rect, data uintptr) uintptr {
+		monitorList = append(monitorList, *area)
+		return 1
+	})
+)
+
+// listMonitors gives each monitor's place in the picture grabScreen takes, the main one first.
+var listMonitors = func() []image.Rectangle {
+	monitorLock.Lock()
+	defer monitorLock.Unlock()
+	monitorList = monitorList[:0]
+	enumDisplayMonitors.Call(0, 0, monitorFound, 0)
+	left, top := int(metric(76)), int(metric(77))
+	var areas []image.Rectangle
+	for _, m := range monitorList {
+		area := image.Rect(int(m.left)-left, int(m.top)-top, int(m.right)-left, int(m.bottom)-top)
+		if m.left == 0 && m.top == 0 { // the main monitor starts at the origin
+			areas = append([]image.Rectangle{area}, areas...)
+		} else {
+			areas = append(areas, area)
+		}
+	}
+	return areas
 }

@@ -20,6 +20,7 @@ const usage = `Usage:
   rs [-minutes 60]                   get help: show a link and a code
   rs connect <link> <code>           help someone: connect to their computer
   rs run "<command>" [timeout secs]  run a command there
+  rs mcp                             give an AI assistant these as tools
 
 The helper can also just open the link in a browser and enter the code.
 Send PowerShell to Windows and shell commands to Mac and Linux. "connect" says which.`
@@ -27,6 +28,8 @@ Send PowerShell to Windows and shell commands to Mac and Linux. "connect" says w
 // helper holds what the helper's commands need, so tests can replace it.
 type helper struct {
 	sessionFile string
+	saved       *savedSession // when set, the session is kept here and not in a file
+	assistant   bool          // tells the person that an AI is asking
 	out, errOut io.Writer
 	wait        time.Duration // how long to wait for the person to accept
 	pause       time.Duration
@@ -90,7 +93,7 @@ func (h helper) connect(url, code string) (int, error) {
 	var asked struct {
 		RequestID string `json:"request_id"`
 	}
-	if err := request(url+"/connect", "", map[string]string{"code": code}, &asked); err != nil {
+	if err := request(url+"/connect", "", map[string]any{"code": code, "assistant": h.assistant}, &asked); err != nil {
 		return 1, err
 	}
 	fmt.Fprintln(h.out, "Waiting for them to accept...")
@@ -127,6 +130,10 @@ func (h helper) connect(url, code string) (int, error) {
 
 // save keeps the token where only this user can read it.
 func (h helper) save(s savedSession) error {
+	if h.saved != nil {
+		*h.saved = s
+		return nil
+	}
 	if err := os.MkdirAll(filepath.Dir(h.sessionFile), 0o700); err != nil {
 		return err
 	}
@@ -138,16 +145,24 @@ func (h helper) save(s savedSession) error {
 	return os.WriteFile(h.sessionFile, data, 0o600)
 }
 
-func (h helper) run(command string, timeout int) (int, error) {
+func (h helper) load() (savedSession, error) {
+	var session savedSession
+	if h.saved != nil {
+		return *h.saved, nil
+	}
 	data, err := os.ReadFile(h.sessionFile)
 	if errors.Is(err, os.ErrNotExist) {
-		return 1, errors.New(`not connected; use "rs connect <link> <code>" first`)
+		return session, errors.New(`not connected; use "rs connect <link> <code>" first`)
 	}
 	if err != nil {
-		return 1, err
+		return session, err
 	}
-	var session savedSession
-	if err := json.Unmarshal(data, &session); err != nil {
+	return session, json.Unmarshal(data, &session)
+}
+
+func (h helper) run(command string, timeout int) (int, error) {
+	session, err := h.load()
+	if err != nil {
 		return 1, err
 	}
 	var reply result

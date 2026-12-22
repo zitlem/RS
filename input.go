@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -104,6 +105,21 @@ func (h held) note(e event) {
 	}
 }
 
+// narrate shows the person what an AI assistant is doing. Typed text is not
+// repeated: it may be a password.
+func (s *session) narrate(e event) {
+	switch {
+	case e.Type == "down":
+		s.log.add("  AI clicked the %s button at %d, %d", [3]string{"left", "middle", "right"}[e.Button], e.X, e.Y)
+	case e.Type == "wheel":
+		s.log.add("  AI scrolled")
+	case e.Type == "key" && e.Down:
+		s.log.add("  AI pressed %s", e.Code)
+	case e.Type == "text":
+		s.log.add("  AI typed %d characters", utf8.RuneCountInString(e.Text))
+	}
+}
+
 func (s *session) release() {
 	s.typing.Lock()
 	defer s.typing.Unlock()
@@ -161,6 +177,9 @@ func (s *session) control(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, e := range body.Events {
 		s.pressed.note(e)
+		if s.ai {
+			s.narrate(e)
+		}
 		if err := s.input(e); err != nil {
 			fail(w, 503, err.Error())
 			return
