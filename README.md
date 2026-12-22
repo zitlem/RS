@@ -55,6 +55,10 @@ $env:RSD_LAN=1; irm https://github.com/zitlem/RSD/releases/latest/download/rsd.p
 curl -fsSL https://github.com/zitlem/RSD/releases/latest/download/rsd.sh | bash -s -- -lan
 ```
 
+Local mode can also run with no time limit, until they close the window or you end the
+session. On Windows add `$env:RSD_MINUTES=0;` to the front of the line; on Mac and Linux add
+`-minutes 0` after `-lan`.
+
 - A Tailscale address gets an `http://` link; Tailscale already encrypts the connection.
 - A local network address gets an `https://` link with a certificate made for that run.
   A browser warns about it; before going on, compare the certificate's SHA-256 with the one

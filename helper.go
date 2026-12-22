@@ -141,8 +141,11 @@ func (h helper) connect(url, code string) (int, error) {
 			if err := h.save(savedSession{url, reply.Token, reply.Shell, pin}); err != nil {
 				return 1, err
 			}
-			fmt.Fprintf(h.out, "Accepted. %d seconds left.\nTheir system: %s. Send %s commands.\n",
-				reply.SecondsLeft, reply.System, reply.Shell)
+			left := fmt.Sprintf("%d seconds left.", reply.SecondsLeft)
+			if reply.SecondsLeft < 0 {
+				left = "No time limit."
+			}
+			fmt.Fprintf(h.out, "Accepted. %s\nTheir system: %s. Send %s commands.\n", left, reply.System, reply.Shell)
 			return 0, nil
 		case "denied":
 			fmt.Fprintln(h.out, "Refused.")
