@@ -1,7 +1,9 @@
-"""The helper's side of rs.ps1.
+"""The helper's side of RS.
 
     python3 helper.py connect <link> <code>
-    python3 helper.py run "<PowerShell command>" [timeout seconds]
+    python3 helper.py run "<command>" [timeout seconds]
+
+Send PowerShell to Windows and shell commands to Mac and Linux. "connect" says which.
 """
 
 import json
@@ -39,6 +41,7 @@ def connect(url, code):
             with os.fdopen(fd, "w") as fh:
                 json.dump({"url": url, "token": reply["token"]}, fh)
             print(f"Accepted. {reply['seconds_left']} seconds left.")
+            print(f"Their system: {reply['system']}. Send {reply['shell']} commands.")
             return 0
         if reply["state"] == "denied":
             print("Refused.")
