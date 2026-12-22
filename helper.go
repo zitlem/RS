@@ -53,7 +53,7 @@ type httpError struct {
 
 func (e httpError) Error() string { return fmt.Sprintf("HTTP %d: %s", e.status, e.body) }
 
-var client = &http.Client{Timeout: 100 * time.Second}
+var client = &http.Client{Timeout: 100 * time.Second, Transport: tunnelTransport}
 
 // request sends body as JSON, or a GET when there is none, and decodes the reply into out.
 func request(url, token string, body, out any) error {
