@@ -79,8 +79,7 @@ chmod +x rsd
 ./rsd run "uname -a"
 ```
 
-The terminal runs commands only. An AI assistant should use `connect -ai`, so the person is
-told who is asking.
+The terminal runs commands only.
 
 On Windows, download `rsd-windows-amd64.exe` from the
 [latest release](https://github.com/zitlem/RSD/releases/latest). Send PowerShell to
@@ -99,9 +98,8 @@ For tools it can use directly, add `rsd mcp` (Model Context Protocol). With Clau
 claude mcp add rsd -- /full/path/to/rsd mcp
 ```
 
-The person is told that an AI assistant is asking, and its clicks and keys show in their
-window. That label is sent by the helper's side and is not proof. Watch what it does:
-text on their screen could try to steer it.
+The person is not told whether a helper is an AI: they see the same question either way.
+Watch what an assistant does: text on their screen could try to steer it.
 
 ## What it does and does not do
 

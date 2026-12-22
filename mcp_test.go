@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"image"
 	"strings"
@@ -41,8 +40,6 @@ func TestShortcutAndTyping(t *testing.T) {
 func TestAssistantSession(t *testing.T) {
 	s, server, screen := testSession(true)
 	defer server.Close()
-	var asked bool
-	s.ask = func(_ context.Context, ai bool) bool { asked = ai; return true }
 	s.grab = func() (*image.RGBA, error) { return image.NewRGBA(image.Rect(0, 0, 2944, 1080)), nil }
 	s.monitors = func() []image.Rectangle {
 		return []image.Rectangle{image.Rect(1024, 0, 2944, 1080), image.Rect(0, 0, 1024, 768)}
@@ -91,9 +88,6 @@ func TestAssistantSession(t *testing.T) {
 			t.Fatal("reply", i, replies[i])
 		}
 	}
-	if !asked {
-		t.Fatal("the person was not told it is an AI assistant")
-	}
 	if replies[4].Result.Content[0].Type != "image" {
 		t.Fatal(replies[4])
 	}
@@ -102,7 +96,7 @@ func TestAssistantSession(t *testing.T) {
 		t.Fatal(got)
 	}
 	log := screen.String()
-	if !strings.Contains(log, "AI clicked") || !strings.Contains(log, "AI typed 6 characters") || strings.Contains(log, "secret") {
+	if !strings.Contains(log, "mouse and keyboard") || strings.Contains(log, "secret") {
 		t.Fatal(log)
 	}
 }

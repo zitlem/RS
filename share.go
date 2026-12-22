@@ -12,7 +12,7 @@ import (
 func shareMessage(link, code string) string {
 	return link + "\n" +
 		"Code: " + code + "\n" +
-		"AI helper: read " + link + "/agent.md first\n"
+		"Instructions: " + link + "/agent.md\n"
 }
 
 // clipboards lists the programs that can copy, by system.

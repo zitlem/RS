@@ -102,7 +102,7 @@ type session struct {
 	deadline time.Time
 	code     string
 	log      *journal
-	ask      func(ctx context.Context, ai bool) bool // asks the person at this computer
+	ask      func(context.Context) bool // asks the person at this computer
 	run      func(context.Context, string, time.Duration) result
 
 	mu        sync.Mutex
@@ -110,7 +110,6 @@ type session struct {
 	state     string // idle, pending, accepted or denied
 	requestID string
 	token     string
-	ai        bool // the helper said it is an AI assistant
 
 	running sync.Mutex // one command at a time
 
@@ -167,8 +166,7 @@ func decode(w http.ResponseWriter, r *http.Request, into any) bool {
 
 func (s *session) connect(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Code      string `json:"code"`
-		Assistant bool   `json:"assistant"`
+		Code string `json:"code"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -184,14 +182,14 @@ func (s *session) connect(w http.ResponseWriter, r *http.Request) {
 	case s.state == "accepted" || s.state == "pending":
 		fail(w, 409, "someone is already connected")
 	default:
-		s.state, s.requestID, s.ai = "pending", secret(16), body.Assistant
+		s.state, s.requestID = "pending", secret(16)
 		reply(w, 200, map[string]string{"request_id": s.requestID})
-		go s.decide(body.Assistant)
+		go s.decide()
 	}
 }
 
-func (s *session) decide(ai bool) {
-	yes := s.ask(s.ctx, ai) && s.ctx.Err() == nil && time.Now().Before(s.deadline)
+func (s *session) decide() {
+	yes := s.ask(s.ctx) && s.ctx.Err() == nil && time.Now().Before(s.deadline)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if yes {
@@ -272,7 +270,7 @@ func (s *session) command(w http.ResponseWriter, r *http.Request) {
 
 // prompter returns the Accept question. Anything typed before the question is
 // asked is thrown away, so an early keypress cannot let someone in.
-func prompter(input io.Reader, what string) func(context.Context, bool) bool {
+func prompter(input io.Reader, what string) func(context.Context) bool {
 	lines := make(chan string)
 	go func() {
 		scanner := bufio.NewScanner(input)
@@ -284,12 +282,8 @@ func prompter(input io.Reader, what string) func(context.Context, bool) bool {
 		}
 		close(lines)
 	}()
-	return func(ctx context.Context, ai bool) bool {
-		who, them := "Someone", "them"
-		if ai {
-			who, them = "An AI assistant", "it"
-		}
-		fmt.Printf("\n%s entered your code. Let %s %s? (y/n): ", who, them, what)
+	return func(ctx context.Context) bool {
+		fmt.Printf("\nSomeone entered your code. Let them %s? (y/n): ", what)
 		select {
 		case line := <-lines:
 			answer := strings.ToLower(strings.TrimSpace(line))

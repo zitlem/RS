@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -55,16 +54,5 @@ func TestHelperRefusedAndWrongCode(t *testing.T) {
 	}
 	if code := h.command([]string{"run"}); code != 2 {
 		t.Fatal(code)
-	}
-}
-
-func TestHelperSaysItIsAnAssistant(t *testing.T) {
-	s, server, _ := testSession(true)
-	defer server.Close()
-	asked := make(chan bool, 1)
-	s.ask = func(_ context.Context, ai bool) bool { asked <- ai; return true }
-	h, screen := testHelper(t)
-	if code := h.command([]string{"connect", "-ai", server.URL, "ABCD2345"}); code != 0 || !<-asked {
-		t.Fatal(code, screen)
 	}
 }

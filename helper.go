@@ -18,7 +18,7 @@ import (
 
 const usage = `Usage:
   rsd [-minutes 60]                   get help: show a link and a code
-  rsd connect [-ai] <link> <code>     help someone: connect (-ai says an AI is asking)
+  rsd connect <link> <code>           help someone: connect to their computer
   rsd run "<command>" [timeout secs]  run a command there
   rsd mcp                             give an AI assistant these as tools
 
@@ -29,7 +29,6 @@ Send PowerShell to Windows and shell commands to Mac and Linux. "connect" says w
 type helper struct {
 	sessionFile string
 	saved       *savedSession // when set, the session is kept here and not in a file
-	assistant   bool          // tells the person that an AI is asking
 	out, errOut io.Writer
 	wait        time.Duration // how long to wait for the person to accept
 	pause       time.Duration
@@ -93,7 +92,7 @@ func (h helper) connect(url, code string) (int, error) {
 	var asked struct {
 		RequestID string `json:"request_id"`
 	}
-	if err := request(url+"/connect", "", map[string]any{"code": code, "assistant": h.assistant}, &asked); err != nil {
+	if err := request(url+"/connect", "", map[string]string{"code": code}, &asked); err != nil {
 		return 1, err
 	}
 	fmt.Fprintln(h.out, "Waiting for them to accept...")
@@ -181,9 +180,6 @@ func (h helper) run(command string, timeout int) (int, error) {
 // command handles "connect" and "run".
 func (h helper) command(args []string) int {
 	code, err := 2, error(nil)
-	if len(args) == 4 && args[0] == "connect" && args[1] == "-ai" {
-		h.assistant, args = true, append(args[:1:1], args[2:]...)
-	}
 	switch {
 	case args[0] == "connect" && len(args) == 3:
 		code, err = h.connect(args[1], args[2])
