@@ -71,7 +71,7 @@ Send a list of events (at most 200); they happen in order:
 - "text" types characters, at most 1000 bytes. Press Enter and Tab as keys.
 - "code" is the browser's name for a key: KeyA, Digit1, F5, Enter, Escape, Tab,
   Backspace, Delete, ArrowUp, ControlLeft, AltLeft, ShiftLeft, MetaLeft (Windows key).
-  Release every key you press.
+  On a Mac, MetaLeft is Command and AltLeft is Option. Release every key you press.
 
 Take another screenshot to check what happened.
 

@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package main
 
@@ -11,3 +11,6 @@ var listMonitors func() []image.Rectangle
 
 // Nor is control of the mouse and keyboard.
 var inputEvent func(event) error
+
+// prepare asks for whatever permissions screen view needs, and says what is missing.
+func prepare() string { return "" }

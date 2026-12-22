@@ -182,15 +182,26 @@ $("frame").addEventListener("contextmenu", (event) => touching() && event.preven
 
 // ---- keys ----
 
-const modifiers = { Ctrl: "ControlLeft", Alt: "AltLeft", Shift: "ShiftLeft", Win: "MetaLeft" };
-const keys = [
+let modifiers = {};
+const common = [
   ["Esc", "Escape"], ["Tab", "Tab"], ["Enter", "Enter"], ["⌫", "Backspace"], ["Del", "Delete"],
   ["←", "ArrowLeft"], ["↑", "ArrowUp"], ["↓", "ArrowDown"], ["→", "ArrowRight"],
-  ["Ctrl+C", "KeyC", "ControlLeft"], ["Ctrl+V", "KeyV", "ControlLeft"], ["Ctrl+X", "KeyX", "ControlLeft"],
-  ["Ctrl+Z", "KeyZ", "ControlLeft"], ["Ctrl+A", "KeyA", "ControlLeft"], ["Ctrl+S", "KeyS", "ControlLeft"],
-  ["Alt+Tab", "Tab", "AltLeft"], ["Win+R", "KeyR", "MetaLeft"], ["Home", "Home"], ["End", "End"],
-  ["PgUp", "PageUp"], ["PgDn", "PageDown"], ["Ins", "Insert"], ["PrtScr", "PrintScreen"], ["Menu", "ContextMenu"],
 ];
+const paging = [["Home", "Home"], ["End", "End"], ["PgUp", "PageUp"], ["PgDn", "PageDown"]];
+// Keys and shortcuts for a Mac, and for everything else.
+const layouts = {
+  mac: {
+    modifiers: { Cmd: "MetaLeft", Option: "AltLeft", Shift: "ShiftLeft", Ctrl: "ControlLeft" },
+    keys: [...common, ...["C", "V", "X", "Z", "A", "S", "W", "Q"].map((c) => ["Cmd+" + c, "Key" + c, "MetaLeft"]),
+      ["Cmd+Tab", "Tab", "MetaLeft"], ["Spotlight", "Space", "MetaLeft"], ...paging],
+  },
+  other: {
+    modifiers: { Ctrl: "ControlLeft", Alt: "AltLeft", Shift: "ShiftLeft", Win: "MetaLeft" },
+    keys: [...common, ...["C", "V", "X", "Z", "A", "S"].map((c) => ["Ctrl+" + c, "Key" + c, "ControlLeft"]),
+      ["Alt+Tab", "Tab", "AltLeft"], ["Win+R", "KeyR", "MetaLeft"], ...paging,
+      ["Ins", "Insert"], ["PrtScr", "PrintScreen"], ["Menu", "ContextMenu"]],
+  },
+};
 const functionKeys = Array.from({ length: 12 }, (_, i) => ["F" + (i + 1), "F" + (i + 1)]);
 const punctuation = {
   " ": "Space", ";": "Semicolon", "=": "Equal", ",": "Comma", "-": "Minus", ".": "Period",
@@ -235,11 +246,20 @@ function button(parent, label, action) {
   return b;
 }
 
-for (const name of Object.keys(modifiers)) {
-  button($("mods"), name, (b) => {
-    if (!sticky.delete(name)) sticky.add(name);
-    b.setAttribute("aria-pressed", sticky.has(name));
-  }).setAttribute("aria-pressed", "false");
+// buildBar fills the key rows for the system that was reached.
+function buildBar() {
+  const layout = theirsIsMac() ? layouts.mac : layouts.other;
+  modifiers = layout.modifiers;
+  sticky.clear();
+  $("mods").replaceChildren();
+  $("keys").replaceChildren();
+  for (const name of Object.keys(modifiers)) {
+    button($("mods"), name, (b) => {
+      if (!sticky.delete(name)) sticky.add(name);
+      b.setAttribute("aria-pressed", sticky.has(name));
+    }).setAttribute("aria-pressed", "false");
+  }
+  for (const [label, code, holding] of layout.keys) button($("keys"), label, () => tap(code, holding ? [holding] : []));
 }
 button($("tools"), "⌨ Keyboard", () => (document.activeElement === $("typing") ? $("typing").blur() : openKeyboard()));
 button($("tools"), "Touchpad", (b) => {
@@ -256,7 +276,7 @@ button($("tools"), "Fn", (b) => {
   b.setAttribute("aria-pressed", !$("fnkeys").hidden);
   layout();
 });
-for (const [label, code, holding] of keys) button($("keys"), label, () => tap(code, holding ? [holding] : []));
+buildBar();
 for (const [label, code] of functionKeys) button($("fnkeys"), label, () => tap(code));
 // Pressing a button must not close the on-screen keyboard.
 $("bar").addEventListener("pointerdown", (event) => event.preventDefault());

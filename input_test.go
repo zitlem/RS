@@ -53,3 +53,16 @@ func TestControlNeedsAcceptAndReleases(t *testing.T) {
 		}
 	}
 }
+
+func TestMacKeys(t *testing.T) {
+	for code := range macKeys {
+		if _, ok := keyCode(code); !ok {
+			t.Fatal("not a key the protocol accepts:", code)
+		}
+	}
+	for code := range macModifiers {
+		if _, ok := macKeys[code]; !ok {
+			t.Fatal("no key number for", code)
+		}
+	}
+}

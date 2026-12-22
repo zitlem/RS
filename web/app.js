@@ -48,6 +48,7 @@ function open(accepted) {
   $("tabs").hidden = !session.screen;
   $("drive").hidden = !session.control;
   $("canvas").classList.toggle("driving", driving());
+  if (typeof buildBar === "function") buildBar(); // touch.js loads after a saved session opens
   tick();
   watchLink();
   tab(session.screen ? "screen" : "commands");
@@ -275,8 +276,13 @@ $("canvas").addEventListener("wheel", (event) => {
   act({ t: "wheel", dx: turn(event.deltaX), dy: -turn(event.deltaY), ...at(event) });
 }, { passive: false });
 
-// A Mac's Command key works as Ctrl, so copy and paste feel the same.
-const keyName = (event) => (mac && event.code.startsWith("Meta") ? event.code.replace("Meta", "Control") : event.code);
+// Between a Mac and another system, Command and Ctrl swap, so copy and paste feel the same.
+const theirsIsMac = () => Boolean(session && session.system.startsWith("darwin"));
+function keyName(event) {
+  if (mac && !theirsIsMac()) return event.code.replace(/^Meta/, "Control");
+  if (!mac && theirsIsMac()) return event.code.replace(/^Control/, "Meta");
+  return event.code;
+}
 
 $("canvas").addEventListener("keydown", (event) => {
   if (!driving()) return;

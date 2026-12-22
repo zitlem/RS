@@ -337,6 +337,10 @@ func start(minutes int, dir string) error {
 	if grabScreen != nil {
 		what, allows = "see your screen and control this computer", "see your screen and "+allows
 	}
+	var missing string
+	if grabScreen != nil {
+		missing = prepare()
+	}
 	deadline := time.Now().Add(time.Duration(minutes) * time.Minute)
 	ctx, cancel := context.WithDeadline(stopped, deadline)
 	defer cancel()
@@ -361,6 +365,9 @@ func start(minutes int, dir string) error {
 	}
 	fmt.Printf("\n%s\n\n  %s\n", heading, strings.ReplaceAll(strings.TrimSpace(message), "\n", "\n  "))
 	fmt.Printf("\n  Ends in %d minutes. Log: %s\n\n", minutes, logPath)
+	if missing != "" {
+		fmt.Printf("%s\n\n", missing)
+	}
 	journal.add("Waiting for the helper")
 	defer journal.add("Access ended")
 

@@ -10,7 +10,7 @@ pastes one line, sends you a link and a code, and types `y`. You help from a web
 | Their system | Commands | See the screen | Mouse and keyboard |
 |---|---|---|---|
 | Windows | PowerShell | yes | yes |
-| Mac | bash | not yet | not yet |
+| Mac | bash | yes | yes |
 | Linux | bash | not yet | not yet |
 
 ## Get help
@@ -33,6 +33,10 @@ curl -fsSL https://github.com/zitlem/RSD/releases/latest/download/rsd.sh | bash
 3. Close the window to end access. It also ends by itself after 60 minutes. On Mac and Linux you can set another
    length, up to 240 minutes: end the line with `| bash -s -- -minutes 120`.
 
+On a Mac the first time, allow Terminal under **Screen & System Audio Recording** and
+**Accessibility** in System Settings > Privacy & Security, then quit Terminal and paste the
+line again.
+
 Only if the helper needs to change system settings: open PowerShell as administrator, or
 on Mac and Linux end the line with `| sudo bash`.
 
@@ -44,8 +48,8 @@ Open the link, enter the code and wait for them to accept. There is nothing to i
 so a borrowed computer or a phone works. On one you do not trust, use a private window
 and close it when you are done.
 
-- **Screen** (Windows): see and control their computer. Untick **Control** to only watch.
-  On a Mac keyboard, Command works as Ctrl.
+- **Screen** (Windows and Mac): see and control their computer. Untick **Control** to only
+  watch. Between a Mac and a PC keyboard, Command and Ctrl swap, so shortcuts feel the same.
 - **Commands:** run one command at a time. Each starts fresh and has 90 seconds.
 
 On a phone the screen works as a touchpad:
@@ -104,6 +108,8 @@ text on their screen could try to steer it.
 - Commands cannot ask for typing, so `sudo` fails unless RSD was started with it.
 - Windows blocks the screen and input on permission prompts and the lock screen, and
   input to programs running as administrator.
+- On a Mac, the screen and control work only once Terminal is allowed them, and stay
+  allowed for Terminal afterwards until you turn that off in System Settings.
 - Installs no service and does not start with the system. A helper who was accepted can
   change the computer, including that.
 - Downloads RSD from this repository's releases, and `cloudflared` from Cloudflare's
@@ -111,7 +117,7 @@ text on their screen could try to steer it.
 
 ## Build and release
 
-The program is Go with no dependencies. `go test ./...` tests it and `./build.sh` builds
+The program is Go. Its one dependency, `purego`, calls the macOS functions. `go test ./...` tests it and `./build.sh` builds
 every system into `dist/`, with `rsd.sh` and `rsd.ps1`, which the paste lines fetch from
 the latest release. Pushing a tag such as `v1.0.0` makes GitHub Actions test on Windows,
 Mac and Linux and publish the release. To check that a downloaded binary was built from

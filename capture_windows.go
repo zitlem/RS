@@ -157,3 +157,7 @@ var listMonitors = func() []image.Rectangle {
 	}
 	return areas
 }
+
+// prepare asks for whatever permissions screen view needs, and says what is missing.
+// Windows needs none.
+func prepare() string { return "" }
