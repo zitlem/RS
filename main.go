@@ -282,6 +282,17 @@ func start(minutes int, dir string) error {
 	}
 	defer tunnel.close()
 
+	fmt.Println("Preparing your link. This can take a few minutes...")
+	ready := waitForName(stopped, strings.TrimPrefix(tunnel.url, "https://"), 4*time.Minute, 5*time.Second)
+	if stopped.Err() != nil {
+		return nil
+	}
+	select {
+	case <-tunnel.exited:
+		return errors.New("the Cloudflare tunnel stopped")
+	default:
+	}
+
 	what, allows := "control this computer", "do anything on this computer that you can"
 	if grabScreen != nil {
 		what, allows = "see your screen and control this computer", "see your screen and "+allows
@@ -314,6 +325,9 @@ func start(minutes int, dir string) error {
 	}
 	fmt.Printf("\n%s\n\n  %s\n", heading, strings.ReplaceAll(strings.TrimSpace(message), "\n", "\n  "))
 	fmt.Printf("\n  Ends in %d minutes. Log: %s\n\n", minutes, logPath)
+	if !ready {
+		fmt.Printf("If the link does not open yet, wait a minute and try it again.\n\n")
+	}
 	if missing != "" {
 		fmt.Printf("%s\n\n", missing)
 	}
