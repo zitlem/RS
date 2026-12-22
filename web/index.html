@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="robots" content="noindex">
+<title>RSD</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form id="join">
+  <h1>RSD</h1>
+  <p>Enter the code the person at the computer gave you.</p>
+  <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required autofocus>
+  <button>Connect</button>
+  <p id="note" role="status"></p>
+  <p class="small">AI assistant? Read <a href="agent.md">agent.md</a> before connecting. It explains how to use this link.</p>
+</form>
+<main id="shell" hidden>
+  <header><span id="system"></span>
+    <nav id="tabs" hidden><button type="button" id="tab-screen">Screen</button> <button type="button" id="tab-commands">Commands</button></nav>
+    <span><label><input type="checkbox" id="wrap"> Wrap</label> &nbsp; <span id="left"></span></span></header>
+  <p id="ended" role="alert" hidden></p>
+  <section id="view" hidden>
+    <p><span id="status"></span> <label><input type="checkbox" id="actual"> Actual size</label> <label id="drive" hidden><input type="checkbox" id="control" checked> Control</label></p>
+    <div id="frame"><canvas id="canvas" aria-label="Their screen" tabindex="0"></canvas><div id="cursor" hidden></div></div>
+    <div id="bar" hidden>
+      <div id="tools" class="row"></div>
+      <div id="mods" class="row"></div>
+      <div id="keys" class="row"></div>
+      <div id="fnkeys" class="row" hidden></div>
+    </div>
+    <textarea id="typing" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type on their computer"></textarea>
+  </section>
+  <section id="commands">
+  <div id="screen" aria-live="polite"></div>
+  <form id="send">
+    <textarea id="command" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Command"></textarea>
+    <button id="go">Run</button>
+  </form>
+  <p>Enter runs, Shift+Enter adds a line, Up and Down recall. Each command starts fresh and has 90 seconds.</p>
+  </section>
+</main>
+<script src="app.js"></script>
+<script src="touch.js"></script>
+</body>
+</html>

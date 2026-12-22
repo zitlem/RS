@@ -15,7 +15,7 @@ func testSession(accept bool) (*session, *httptest.Server, *strings.Builder) {
 	screen := &strings.Builder{}
 	s := &session{ctx: context.Background(), deadline: time.Now().Add(time.Minute), code: "ABCD2345",
 		log: &journal{file: screen}, state: "idle", run: runCommand,
-		ask: func(context.Context) bool { return accept }}
+		ask: func(context.Context, bool) bool { return accept }}
 	return s, httptest.NewServer(s.handler()), screen
 }
 
@@ -78,7 +78,12 @@ func TestAcceptThenRun(t *testing.T) {
 		t.Fatal("command was not logged:", screen)
 	}
 
+	status, body = call(t, "GET", server.URL+"/alive", s.token, "")
+	want(t, status, 200, body, "seconds_left")
+
 	s.deadline = time.Now()
+	status, body = call(t, "GET", server.URL+"/alive", s.token, "")
+	want(t, status, 403, body, "ended")
 	status, body = call(t, "POST", server.URL+"/run", s.token, `{"command":"echo late"}`)
 	want(t, status, 403, body, "ended")
 }
@@ -132,12 +137,12 @@ func TestLogHidesControlCharacters(t *testing.T) {
 func TestEarlyTypingDoesNotAccept(t *testing.T) {
 	reader, writer := io.Pipe()
 	defer writer.Close()
-	ask := prompter(reader)
+	ask := prompter(reader, "in")
 	io.WriteString(writer, "y\n") // typed before anyone connected
 	time.Sleep(50 * time.Millisecond)
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	if ask(ctx) {
+	if ask(ctx, false) {
 		t.Fatal("accepted from an early keypress")
 	}
 }
@@ -150,5 +155,24 @@ func TestNewCodeAndLink(t *testing.T) {
 	text := "https://api.trycloudflare.com/tunnel ... |  https://a-b-c.trycloudflare.com  |"
 	if got := findLink(text); got != "https://a-b-c.trycloudflare.com" {
 		t.Fatal(got)
+	}
+}
+
+func TestPage(t *testing.T) {
+	_, server, _ := testSession(true)
+	defer server.Close()
+	for path, part := range map[string]string{"/": "Enter the code", "/app.js": "X-Support-Token", "/touch.js": "Touchpad", "/agent.md": "X-Support-Token", "/style.css": "color-scheme"} {
+		status, body := call(t, "GET", server.URL+path, "", "")
+		want(t, status, 200, body, part)
+	}
+	status, body := call(t, "GET", server.URL+"/nothing", "", "")
+	want(t, status, 404, body, "not found")
+}
+
+func TestShareMessage(t *testing.T) {
+	got := shareMessage("https://a-b.trycloudflare.com", "ABCD-2345")
+	want := "https://a-b.trycloudflare.com\nCode: ABCD-2345\nAI helper: read https://a-b.trycloudflare.com/agent.md first\n"
+	if got != want {
+		t.Fatalf("%q", got)
 	}
 }

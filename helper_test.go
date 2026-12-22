@@ -11,7 +11,7 @@ import (
 
 func testHelper(t *testing.T) (helper, *strings.Builder) {
 	screen := &strings.Builder{}
-	return helper{sessionFile: filepath.Join(t.TempDir(), "rs", "session.json"),
+	return helper{sessionFile: filepath.Join(t.TempDir(), "rsd", "session.json"),
 		out: screen, errOut: screen, wait: 5 * time.Second, pause: 10 * time.Millisecond}, screen
 }
 
