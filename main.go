@@ -250,7 +250,12 @@ func prompter(input io.Reader) func(context.Context, string) bool {
 }
 
 func start(minutes int, dir string, lan bool) error {
-	minutes = max(1, min(minutes, maxMinutes))
+	if minutes == 0 && !lan {
+		return errors.New("-minutes 0 (no time limit) works only in local mode: add -lan")
+	}
+	if minutes != 0 {
+		minutes = max(1, min(minutes, maxMinutes))
+	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
@@ -313,9 +318,14 @@ func start(minutes int, dir string, lan bool) error {
 	length := time.Duration(minutes) * time.Minute
 	ctx, cancel := context.WithCancel(stopped)
 	defer cancel()
-	timer := time.AfterFunc(length, cancel)
-	defer timer.Stop()
-	s := &session{ctx: ctx, deadline: started.Add(length), code: newCode(), log: journal, what: what,
+	var deadline time.Time // zero: no time limit
+	var timer *time.Timer
+	if minutes != 0 {
+		deadline = started.Add(length)
+		timer = time.AfterFunc(length, cancel)
+		defer timer.Stop()
+	}
+	s := &session{ctx: ctx, deadline: deadline, code: newCode(), log: journal, what: what,
 		started: started, timer: timer, stop: cancel, ask: prompter(os.Stdin), run: runCommand, grab: grabScreen, monitors: listMonitors, input: inputEvent, state: "idle"}
 	if s.input != nil {
 		defer s.release()
@@ -341,7 +351,12 @@ func start(minutes int, dir string, lan bool) error {
 		heading = "Copied. Paste this to your helper:"
 	}
 	fmt.Printf("\n%s\n\n  %s\n", heading, strings.ReplaceAll(strings.TrimSpace(message), "\n", "\n  "))
-	fmt.Printf("\n  Ends in %d minutes. Log: %s\n\n", minutes, logPath)
+	ends := fmt.Sprintf("Ends in %d minutes.", minutes)
+	if minutes == 0 {
+		ends = "No time limit: access lasts until you close this window."
+		journal.add("No time limit")
+	}
+	fmt.Printf("\n  %s Log: %s\n\n", ends, logPath)
 	if !ready {
 		fmt.Printf("If the link does not open yet, wait a minute and try it again.\n\n")
 	}
@@ -356,7 +371,7 @@ func start(minutes int, dir string, lan bool) error {
 
 	select {
 	case <-ctx.Done():
-		if stopped.Err() == nil && !time.Now().Before(s.ends()) {
+		if stopped.Err() == nil && timeUp(s.ends()) {
 			journal.add("Time limit reached")
 		}
 	case <-exited:
@@ -389,7 +404,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, usage+"\n\nOptions:")
 		flag.PrintDefaults()
 	}
-	minutes := flag.Int("minutes", 60, "how long access lasts (at most 240)")
+	minutes := flag.Int("minutes", 60, "how long access lasts (at most 240; 0 for no limit, with -lan only)")
 	dir := flag.String("dir", filepath.Join(home, ".rsd"), "folder for rsd.log and cloudflared")
 	lan := flag.Bool("lan", os.Getenv("RSD_LAN") == "1", "no Cloudflare: be reached over the local network or Tailscale")
 	showVersion := flag.Bool("version", false, "print the version")

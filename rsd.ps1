@@ -2,7 +2,8 @@
 #   irm https://github.com/zitlem/RSD/releases/latest/download/rsd.ps1 | iex
 # Keep this file plain ASCII.
 
-param([int]$Minutes = 60)
+# Pasted as a link there are no parameters, so RSD_MINUTES sets the length instead.
+param([int]$Minutes = $(if ($env:RSD_MINUTES) { $env:RSD_MINUTES } else { 60 }))
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'

@@ -23,7 +23,18 @@ func (s *session) ends() time.Time {
 	return s.deadline
 }
 
-func (s *session) over() bool { return s.ctx.Err() != nil || !time.Now().Before(s.ends()) }
+// timeUp reports whether the deadline has passed. A zero deadline means there is none.
+func timeUp(deadline time.Time) bool { return !deadline.IsZero() && !time.Now().Before(deadline) }
+
+func (s *session) over() bool { return s.ctx.Err() != nil || timeUp(s.ends()) }
+
+// secondsLeft is -1 when there is no time limit. The caller holds s.mu.
+func (s *session) secondsLeft() int {
+	if s.deadline.IsZero() {
+		return -1
+	}
+	return int(time.Until(s.deadline).Seconds())
+}
 
 func (s *session) connect(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -86,7 +97,7 @@ func (s *session) status(w http.ResponseWriter, r *http.Request) {
 	reply(w, 200, map[string]any{
 		"state":        s.state,
 		"token":        s.token,
-		"seconds_left": int(time.Until(s.deadline).Seconds()),
+		"seconds_left": s.secondsLeft(),
 		"system":       runtime.GOOS + "/" + runtime.GOARCH,
 		"shell":        shellName,
 		"screen":       s.grab != nil,
@@ -102,7 +113,7 @@ func (s *session) alive(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	reply(w, 200, map[string]any{"seconds_left": int(time.Until(s.deadline).Seconds()), "asking": s.asking,
+	reply(w, 200, map[string]any{"seconds_left": s.secondsLeft(), "asking": s.asking,
 		"system": runtime.GOOS + "/" + runtime.GOARCH, "shell": shellName,
 		"screen": s.grab != nil, "control": s.input != nil})
 }
@@ -119,6 +130,8 @@ func (s *session) more(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case s.asking:
 		fail(w, 409, "they are being asked a question already")
+	case s.deadline.IsZero():
+		fail(w, 409, "there is no time limit on this session")
 	case !s.deadline.Before(last):
 		fail(w, 409, "access cannot last longer than 4 hours; start again after that")
 	default:

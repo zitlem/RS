@@ -186,3 +186,24 @@ func testMonitors() func() []image.Rectangle {
 		return []image.Rectangle{image.Rect(0, 0, 200, 100), image.Rect(200, 0, 300, 100)}
 	}
 }
+
+func TestNoTimeLimit(t *testing.T) {
+	s, server, _ := testSession(true)
+	defer server.Close()
+	s.deadline = time.Time{}
+	token := letIn(t, s, server.URL)
+	status, body := call(t, "GET", server.URL+"/alive", token, "")
+	want(t, status, 200, body, `"seconds_left":-1`)
+	status, body = call(t, "POST", server.URL+"/more", token, "")
+	want(t, status, 409, body, "no time limit")
+	if s.over() {
+		t.Fatal("a session with no time limit is over")
+	}
+}
+
+func TestNoTimeLimitNeedsLocalMode(t *testing.T) {
+	err := start(0, t.TempDir(), false)
+	if err == nil || !strings.Contains(err.Error(), "-lan") {
+		t.Fatalf("got %v", err)
+	}
+}

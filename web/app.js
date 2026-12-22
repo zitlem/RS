@@ -1,6 +1,9 @@
 // The helper's page. Text from the other computer is only ever added as text, never as HTML.
 "use strict";
 const $ = (id) => document.getElementById(id);
+// endsAt turns seconds_left into a time. A negative number means there is no limit.
+const noLimit = Number.MAX_SAFE_INTEGER;
+const endsAt = (seconds) => (seconds < 0 ? noLimit : Date.now() + seconds * 1000);
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const history = [];
 let session = null;
@@ -31,7 +34,7 @@ async function connect(code) {
     if (reply.body.state === "denied") return "They said no.";
     if (reply.body.state === "accepted") {
       open({ token: reply.body.token, system: reply.body.system, shell: reply.body.shell,
-        screen: reply.body.screen, control: reply.body.control, ends: Date.now() + reply.body.seconds_left * 1000 });
+        screen: reply.body.screen, control: reply.body.control, ends: endsAt(reply.body.seconds_left) });
       return "";
     }
   }
@@ -69,7 +72,7 @@ async function watchLink() {
     if (!session) return;
     if (reply && reply.status === 200 && "seconds_left" in reply.body) {
       missed = 0;
-      session.ends = Date.now() + reply.body.seconds_left * 1000;
+      session.ends = endsAt(reply.body.seconds_left);
       $("ended").hidden = true;
       if (asked && !reply.body.asking) notice("");
       asked = reply.body.asking;
@@ -100,7 +103,8 @@ function finish() {
 function tick() {
   if (!session) return;
   const left = Math.max(0, Math.round((session.ends - Date.now()) / 1000));
-  $("left").textContent = left ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " left" : "Time is up";
+  $("more").hidden = session.ends === noLimit;
+  $("left").textContent = session.ends === noLimit ? "No time limit" : left ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " left" : "Time is up";
   setTimeout(tick, 1000);
 }
 
@@ -400,7 +404,7 @@ async function takeOver(token) {
     return;
   }
   open({ token, system: body.system, shell: body.shell, screen: body.screen, control: body.control,
-    ends: Date.now() + body.seconds_left * 1000 });
+    ends: endsAt(body.seconds_left) });
 }
 
 const passed = new URLSearchParams(location.hash.slice(1)).get("token");
