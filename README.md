@@ -1,24 +1,31 @@
 # RS (remote shell)
 
-Attended remote support for a Windows PC over a temporary Cloudflare tunnel.
+Attended remote support for a Windows, Mac or Linux computer over a temporary Cloudflare tunnel.
 
 > **Only run this for someone you know and trust.** Whoever you accept can do anything on
-> your PC that you can. Nobody from Microsoft, a bank or a "support line" who contacted
-> you first should ever ask you to run it.
+> your computer that you can. Nobody from Microsoft, Apple, a bank or a "support line" who
+> contacted you first should ever ask you to run it.
 
 ## Get help
 
-Open **PowerShell** and paste:
+**Windows:** open **PowerShell** and paste:
 
 ```powershell
-irm https://raw.githubusercontent.com/zitlem/RS/main/rs.ps1 | iex
+irm https://github.com/zitlem/RS/releases/latest/download/rs.ps1 | iex
+```
+
+**Mac or Linux:** open **Terminal** and paste:
+
+```sh
+curl -fsSL https://github.com/zitlem/RS/releases/latest/download/rs.sh | bash
 ```
 
 1. It shows a **link** and a **code**. Send both to your helper.
 2. When it asks, type `y` to let them in.
 3. Close the window to end access. It also ends by itself after 60 minutes.
 
-Open PowerShell as administrator only if the helper needs to change system settings.
+Only if the helper needs to change system settings: open PowerShell as administrator, or
+on Mac and Linux end the line with `| sudo bash`.
 
 ## Help someone
 
@@ -33,9 +40,24 @@ Each command may run for up to 90 seconds. To transfer a file, use a command.
 
 ## What it does and does not do
 
-- Nothing runs until the person at the PC accepts.
-- Every command is shown in their window and saved to `rs.log`
-  (`%LOCALAPPDATA%\RS` when pasted from the link).
-- Installs no service and does not start with Windows. A helper who was accepted
-  can change the PC, including that.
-- Downloads `cloudflared` from Cloudflare's GitHub releases if it is not installed.
+- Nothing runs until the person at the computer accepts.
+- Every command is shown in their window and saved to `rs.log`, in `%LOCALAPPDATA%\RS`
+  on Windows and `~/.rs` on Mac and Linux (`~/.rs-root` with `sudo`).
+- Commands run in PowerShell on Windows and in bash on Mac and Linux. They cannot ask
+  the person for typing, so `sudo` fails unless RS was started with it.
+- Installs no service and does not start with the system. A helper who was accepted
+  can change the computer, including that.
+- Downloads RS from this repository's releases, and `cloudflared` from Cloudflare's
+  GitHub releases if it is not installed.
+
+## Build and release
+
+The program is Go with no dependencies. `go test ./...` tests it and `./build.sh` builds
+every system into `dist/`, with `rs.sh` and `rs.ps1`, which the paste lines fetch from
+the latest release. Pushing a tag such as `v1.0.0` makes GitHub Actions test on
+Windows, Mac and Linux and publish the release. To check that a downloaded binary was
+built from this source:
+
+```sh
+gh attestation verify <file> --repo zitlem/RS
+```
