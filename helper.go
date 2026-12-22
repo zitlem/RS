@@ -21,6 +21,7 @@ const usage = `Usage:
   rs connect <link> <code>           help someone: connect to their computer
   rs run "<command>" [timeout secs]  run a command there
 
+The helper can also just open the link in a browser and enter the code.
 Send PowerShell to Windows and shell commands to Mac and Linux. "connect" says which.`
 
 // helper holds what the helper's commands need, so tests can replace it.

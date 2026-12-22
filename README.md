@@ -29,7 +29,11 @@ on Mac and Linux end the line with `| sudo bash`.
 
 ## Help someone
 
-The same program is the helper's side. Download the one for your computer:
+Open the link they sent in any browser, enter the code, and type commands once they
+accept. Nothing to install, so it works from a borrowed computer. On one you don't
+trust, use a private window and close it when you're done.
+
+Or use a terminal. The same program is the helper's side. Download the one for your computer:
 
 ```sh
 # Mac with Apple silicon. Others: rs-darwin-amd64, rs-linux-amd64, rs-linux-arm64, rs-linux-arm

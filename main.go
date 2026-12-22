@@ -128,6 +128,10 @@ func (s *session) handler() http.Handler {
 	mux.HandleFunc("POST /connect", s.connect)
 	mux.HandleFunc("GET /connect/{id}", s.status)
 	mux.HandleFunc("POST /run", s.command)
+	files := page()
+	for _, path := range []string{"GET /{$}", "GET /app.js", "GET /style.css"} {
+		mux.Handle(path, files)
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "not found") })
 	return mux
 }

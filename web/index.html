@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>RS remote shell</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form id="join">
+  <h1>RS remote shell</h1>
+  <p>Enter the code the person at the computer gave you.</p>
+  <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX" required autofocus>
+  <button>Connect</button>
+  <p id="note" role="status"></p>
+</form>
+<main id="shell" hidden>
+  <header><span id="system"></span><span><label><input type="checkbox" id="wrap"> Wrap</label> &nbsp; <span id="left"></span></span></header>
+  <div id="screen" aria-live="polite"></div>
+  <form id="send">
+    <textarea id="command" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Command"></textarea>
+    <button id="go">Run</button>
+  </form>
+  <p>Enter runs, Shift+Enter adds a line, Up and Down recall. Each command starts fresh and has 90 seconds.</p>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

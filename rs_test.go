@@ -152,3 +152,14 @@ func TestNewCodeAndLink(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestPage(t *testing.T) {
+	_, server, _ := testSession(true)
+	defer server.Close()
+	for path, part := range map[string]string{"/": "Enter the code", "/app.js": "X-Support-Token", "/style.css": "color-scheme"} {
+		status, body := call(t, "GET", server.URL+path, "", "")
+		want(t, status, 200, body, part)
+	}
+	status, body := call(t, "GET", server.URL+"/nothing", "", "")
+	want(t, status, 404, body, "not found")
+}
