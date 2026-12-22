@@ -337,10 +337,7 @@ func start(minutes int, dir string) error {
 	if grabScreen != nil {
 		what, allows = "see your screen and control this computer", "see your screen and "+allows
 	}
-	var missing string
-	if grabScreen != nil {
-		missing = prepare()
-	}
+	missing := prepare()
 	deadline := time.Now().Add(time.Duration(minutes) * time.Minute)
 	ctx, cancel := context.WithDeadline(stopped, deadline)
 	defer cancel()

@@ -66,3 +66,19 @@ func TestMacKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestX11Symbols(t *testing.T) {
+	for code, want := range map[string]uint32{"KeyA": 'a', "Digit7": '7', "Numpad7": 0xffb7, "F12": 0xffc9, "Enter": 0xff0d} {
+		if got, ok := x11Symbol(code); !ok || got != want {
+			t.Fatal(code, got, ok)
+		}
+	}
+	for code := range namedKeys {
+		if _, ok := x11Symbol(code); !ok {
+			t.Fatal("no X11 symbol for", code)
+		}
+	}
+	if x11Character('é') != 0xe9 || x11Character('€') != 0x010020ac {
+		t.Fatal("wrong symbols for characters")
+	}
+}

@@ -11,7 +11,8 @@ pastes one line, sends you a link and a code, and types `y`. You help from a web
 |---|---|---|---|
 | Windows | PowerShell | yes | yes |
 | Mac | bash | yes | yes |
-| Linux | bash | not yet | not yet |
+| Linux with X11 | bash | yes | yes |
+| Linux with Wayland | bash | not yet | not yet |
 
 ## Get help
 
@@ -48,7 +49,7 @@ Open the link, enter the code and wait for them to accept. There is nothing to i
 so a borrowed computer or a phone works. On one you do not trust, use a private window
 and close it when you are done.
 
-- **Screen** (Windows and Mac): see and control their computer. Untick **Control** to only
+- **Screen** (Windows, Mac and X11 Linux): see and control their computer. Untick **Control** to only
   watch. Between a Mac and a PC keyboard, Command and Ctrl swap, so shortcuts feel the same.
 - **Commands:** run one command at a time. Each starts fresh and has 90 seconds.
 
@@ -117,7 +118,7 @@ text on their screen could try to steer it.
 
 ## Build and release
 
-The program is Go. Its one dependency, `purego`, calls the macOS functions. `go test ./...` tests it and `./build.sh` builds
+The program is Go. It has two dependencies: `purego` calls the macOS functions and `xgb` talks to X11. `go test ./...` tests it and `./build.sh` builds
 every system into `dist/`, with `rsd.sh` and `rsd.ps1`, which the paste lines fetch from
 the latest release. Pushing a tag such as `v1.0.0` makes GitHub Actions test on Windows,
 Mac and Linux and publish the release. To check that a downloaded binary was built from
