@@ -17,10 +17,10 @@ import (
 )
 
 const usage = `Usage:
-  rs [-minutes 60]                   get help: show a link and a code
-  rs connect <link> <code>           help someone: connect to their computer
-  rs run "<command>" [timeout secs]  run a command there
-  rs mcp                             give an AI assistant these as tools
+  rsd [-minutes 60]                   get help: show a link and a code
+  rsd connect <link> <code>           help someone: connect to their computer
+  rsd run "<command>" [timeout secs]  run a command there
+  rsd mcp                             give an AI assistant these as tools
 
 The helper can also just open the link in a browser and enter the code.
 Send PowerShell to Windows and shell commands to Mac and Linux. "connect" says which.`
@@ -63,7 +63,7 @@ func request(url, token string, body, out any) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "rs-helper")
+	req.Header.Set("User-Agent", "rsd-helper")
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Support-Token", token)
 	response, err := client.Do(req)
@@ -152,7 +152,7 @@ func (h helper) load() (savedSession, error) {
 	}
 	data, err := os.ReadFile(h.sessionFile)
 	if errors.Is(err, os.ErrNotExist) {
-		return session, errors.New(`not connected; use "rs connect <link> <code>" first`)
+		return session, errors.New(`not connected; use "rsd connect <link> <code>" first`)
 	}
 	if err != nil {
 		return session, err
@@ -197,7 +197,7 @@ func (h helper) command(args []string) int {
 		fmt.Fprintln(h.errOut, usage)
 	}
 	if err != nil {
-		fmt.Fprintln(h.errOut, "RS:", err)
+		fmt.Fprintln(h.errOut, "RSD:", err)
 		var lookup *net.DNSError
 		if errors.As(err, &lookup) {
 			fmt.Fprintln(h.errOut, "A new link can take a few seconds to work. Try again.")

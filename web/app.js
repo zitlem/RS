@@ -41,7 +41,7 @@ async function connect(code) {
 // The token lives in sessionStorage: it survives a reload and is gone when the tab closes.
 function open(accepted) {
   session = accepted;
-  sessionStorage.setItem("rs", JSON.stringify(session));
+  sessionStorage.setItem("rsd", JSON.stringify(session));
   $("join").hidden = true;
   $("shell").hidden = false;
   $("system").textContent = "Connected: " + session.system + ". Commands run in " + session.shell + ".";
@@ -78,7 +78,7 @@ function finish() {
   queue = [];
   session = null;
   watching++; // stops the screen view
-  sessionStorage.removeItem("rs");
+  sessionStorage.removeItem("rsd");
   $("left").textContent = "Ended";
   $("ended").textContent = "Access has ended. To connect again, ask them for a new link and code.";
   $("ended").hidden = false;
@@ -340,10 +340,10 @@ $("command").addEventListener("keydown", (event) => {
   }
 });
 
-$("wrap").checked = localStorage.getItem("rs-wrap") === "1";
+$("wrap").checked = localStorage.getItem("rsd-wrap") === "1";
 const wrap = () => $("screen").classList.toggle("wrap", $("wrap").checked);
-$("wrap").addEventListener("change", () => { localStorage.setItem("rs-wrap", $("wrap").checked ? "1" : "0"); wrap(); });
+$("wrap").addEventListener("change", () => { localStorage.setItem("rsd-wrap", $("wrap").checked ? "1" : "0"); wrap(); });
 wrap();
 
-const saved = JSON.parse(sessionStorage.getItem("rs") || "null");
+const saved = JSON.parse(sessionStorage.getItem("rsd") || "null");
 if (saved && saved.ends > Date.now()) open(saved);

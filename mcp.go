@@ -1,4 +1,4 @@
-// "rs mcp" gives an AI assistant the helper's side as tools, using the Model
+// "rsd mcp" gives an AI assistant the helper's side as tools, using the Model
 // Context Protocol: one JSON message a line on standard input and output.
 package main
 
@@ -41,7 +41,7 @@ func text(about string) object   { return object{"type": "string", "description"
 func number(about string) object { return object{"type": "integer", "description": about} }
 
 var tools = []object{
-	tool("connect", "Connect to the computer of a person who is running RS and gave you their link and code. They are asked to accept, and told that you are an AI assistant. Waits for their answer.",
+	tool("connect", "Connect to the computer of a person who is running RSD and gave you their link and code. They are asked to accept, and told that you are an AI assistant. Waits for their answer.",
 		[]string{"link", "code"}, object{"link": text("the https link"), "code": text("the code, like ABCD-2345")}),
 	tool("run", "Run a command on their computer: PowerShell on Windows, a shell on Mac and Linux. Prefer this to the screen whenever it can do the job. Each command starts fresh.",
 		[]string{"command"}, object{"command": text("the command"), "timeout": number("seconds, at most 90")}),
@@ -272,7 +272,7 @@ func (a *assistant) serve(input io.Reader, output io.Writer) error {
 				protocol = "2025-06-18"
 			}
 			answer["result"] = object{"protocolVersion": protocol, "capabilities": object{"tools": object{}},
-				"serverInfo": object{"name": "rs", "version": version}}
+				"serverInfo": object{"name": "rsd", "version": version}}
 		case message.Method == "ping":
 			answer["result"] = object{}
 		case message.Method == "tools/list":

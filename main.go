@@ -1,7 +1,7 @@
-// RS: attended remote support. A temporary link, a one-time code, and an Accept prompt.
+// RSD: attended remote support. A temporary link, a one-time code, and an Accept prompt.
 //
 // Nothing can be run until the person at this computer types y. Every command is shown
-// in their window and saved to rs.log. Closing the window ends the access.
+// in their window and saved to rsd.log. Closing the window ends the access.
 // Installs no service and does not start with the system.
 package main
 
@@ -305,7 +305,7 @@ func start(minutes int, dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	logPath := filepath.Join(dir, "rs.log")
+	logPath := filepath.Join(dir, "rsd.log")
 	logFile, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
@@ -351,7 +351,7 @@ func start(minutes int, dir string) error {
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(listener) }()
 
-	fmt.Printf("\n=== RS remote shell %s ===\n", version)
+	fmt.Printf("\n=== RSD remote shell desktop %s ===\n", version)
 	fmt.Println("If you accept a helper, they can " + allows + ".")
 	fmt.Println("Only give the link and code to someone you trust. Close this window to stop.")
 	fmt.Printf("\n  Link: %s\n  Log:  %s\n  Code: %s-%s\n  Ends in %d minutes.\n\n",
@@ -380,13 +380,13 @@ func main() {
 	home, _ := os.UserHomeDir()
 	if len(os.Args) == 2 && os.Args[1] == "mcp" {
 		if err := newAssistant().serve(os.Stdin, os.Stdout); err != nil {
-			fmt.Fprintln(os.Stderr, "RS:", err)
+			fmt.Fprintln(os.Stderr, "RSD:", err)
 			os.Exit(1)
 		}
 		return
 	}
 	if len(os.Args) > 1 && (os.Args[1] == "connect" || os.Args[1] == "run") {
-		h := helper{sessionFile: filepath.Join(home, ".rs", "session.json"),
+		h := helper{sessionFile: filepath.Join(home, ".rsd", "session.json"),
 			out: os.Stdout, errOut: os.Stderr, wait: 5 * time.Minute, pause: 2 * time.Second}
 		os.Exit(h.command(os.Args[1:]))
 	}
@@ -395,7 +395,7 @@ func main() {
 		flag.PrintDefaults()
 	}
 	minutes := flag.Int("minutes", 60, "how long access lasts (at most 240)")
-	dir := flag.String("dir", filepath.Join(home, ".rs"), "folder for rs.log and cloudflared")
+	dir := flag.String("dir", filepath.Join(home, ".rsd"), "folder for rsd.log and cloudflared")
 	showVersion := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *showVersion {
@@ -407,7 +407,7 @@ func main() {
 		os.Exit(2)
 	}
 	if err := start(*minutes, *dir); err != nil {
-		fmt.Fprintln(os.Stderr, "RS:", err)
+		fmt.Fprintln(os.Stderr, "RSD:", err)
 		os.Exit(1)
 	}
 }

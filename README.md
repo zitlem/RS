@@ -1,4 +1,4 @@
-# RS (remote shell)
+# RSD (remote shell desktop)
 
 Attended remote support for a Windows, Mac or Linux computer over a temporary Cloudflare tunnel.
 
@@ -11,13 +11,13 @@ Attended remote support for a Windows, Mac or Linux computer over a temporary Cl
 **Windows:** open **PowerShell** and paste:
 
 ```powershell
-irm https://github.com/zitlem/RS/releases/latest/download/rs.ps1 | iex
+irm https://github.com/zitlem/RSD/releases/latest/download/rsd.ps1 | iex
 ```
 
 **Mac or Linux:** open **Terminal** and paste:
 
 ```sh
-curl -fsSL https://github.com/zitlem/RS/releases/latest/download/rs.sh | bash
+curl -fsSL https://github.com/zitlem/RSD/releases/latest/download/rsd.sh | bash
 ```
 
 1. It shows a **link** and a **code**. Send both to your helper.
@@ -37,18 +37,18 @@ trust, use a private window and close it when you're done.
 Or use a terminal. The same program is the helper's side. Download the one for your computer:
 
 ```sh
-# Mac with Apple silicon. Others: rs-darwin-amd64, rs-linux-amd64, rs-linux-arm64, rs-linux-arm
-curl -fsSLo rs https://github.com/zitlem/RS/releases/latest/download/rs-darwin-arm64
-chmod +x rs
+# Mac with Apple silicon. Others: rsd-darwin-amd64, rsd-linux-amd64, rsd-linux-arm64, rsd-linux-arm
+curl -fsSLo rsd https://github.com/zitlem/RSD/releases/latest/download/rsd-darwin-arm64
+chmod +x rsd
 ```
 
-On Windows, download `rs-windows-amd64.exe` from the
-[latest release](https://github.com/zitlem/RS/releases/latest). Then, with the link and
+On Windows, download `rsd-windows-amd64.exe` from the
+[latest release](https://github.com/zitlem/RSD/releases/latest). Then, with the link and
 code they sent you:
 
 ```sh
-./rs connect <link> <code>
-./rs run "uname -a"
+./rsd connect <link> <code>
+./rsd run "uname -a"
 ```
 
 On a phone, the screen works as a touchpad: drag to move the pointer, tap to click,
@@ -60,11 +60,11 @@ Each command may run for up to 90 seconds. To transfer a file, use a command.
 
 ## Let an AI assistant help
 
-`rs mcp` offers the helper's side to an AI assistant through the Model Context Protocol.
+`rsd mcp` offers the helper's side to an AI assistant through the Model Context Protocol.
 With Claude Code:
 
 ```sh
-claude mcp add rs -- /full/path/to/rs mcp
+claude mcp add rsd -- /full/path/to/rsd mcp
 ```
 
 Then give the assistant the link and code. It can run commands, and on Windows see the
@@ -78,23 +78,23 @@ window. Watch what it does: text on their screen could try to steer it.
 - On Windows an accepted helper can see the screen and use the mouse and keyboard. Their
   window says so before they accept. Clicks and typing are not logged. Windows blocks
   them on permission prompts, the lock screen and programs running as administrator.
-- Every command is shown in their window and saved to `rs.log`, in `%LOCALAPPDATA%\RS`
-  on Windows and `~/.rs` on Mac and Linux (`~/.rs-root` with `sudo`).
+- Every command is shown in their window and saved to `rsd.log`, in `%LOCALAPPDATA%\RSD`
+  on Windows and `~/.rsd` on Mac and Linux (`~/.rsd-root` with `sudo`).
 - Commands run in PowerShell on Windows and in bash on Mac and Linux. They cannot ask
-  the person for typing, so `sudo` fails unless RS was started with it.
+  the person for typing, so `sudo` fails unless RSD was started with it.
 - Installs no service and does not start with the system. A helper who was accepted
   can change the computer, including that.
-- Downloads RS from this repository's releases, and `cloudflared` from Cloudflare's
+- Downloads RSD from this repository's releases, and `cloudflared` from Cloudflare's
   GitHub releases if it is not installed.
 
 ## Build and release
 
 The program is Go with no dependencies. `go test ./...` tests it and `./build.sh` builds
-every system into `dist/`, with `rs.sh` and `rs.ps1`, which the paste lines fetch from
+every system into `dist/`, with `rsd.sh` and `rsd.ps1`, which the paste lines fetch from
 the latest release. Pushing a tag such as `v1.0.0` makes GitHub Actions test on
 Windows, Mac and Linux and publish the release. To check that a downloaded binary was
 built from this source:
 
 ```sh
-gh attestation verify <file> --repo zitlem/RS
+gh attestation verify <file> --repo zitlem/RSD
 ```
