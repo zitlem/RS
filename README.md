@@ -51,7 +51,8 @@ and close it when you are done.
 
 - **Screen** (Windows, Mac and X11 Linux): see and control their computer. Untick **Control** to only
   watch. Between a Mac and a PC keyboard, Command and Ctrl swap, so shortcuts feel the same.
-- **Commands:** run one command at a time. Each starts fresh and has 90 seconds.
+- **Commands:** run one command at a time. The folder you change to is remembered;
+  variables are not. Each has 90 seconds.
 - **Files:** look through their folders, click a file to download it, or send files to
   the folder shown (up to 90 MB each). Nothing is written over.
 - **Send text** types whatever you paste, such as a link or a password, where their cursor is.

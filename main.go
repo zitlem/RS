@@ -348,7 +348,7 @@ func main() {
 	}
 	if len(os.Args) > 1 && (slices.Contains([]string{"connect", "shell", "gui", "run", "get", "put", "end"}, os.Args[1])) {
 		h := helper{sessionFile: filepath.Join(home, ".rsd", "session.json"),
-			out: os.Stdout, errOut: os.Stderr, wait: 5 * time.Minute, pause: 2 * time.Second}
+			out: os.Stdout, errOut: os.Stderr, wait: 5 * time.Minute, pause: 2 * time.Second, newLink: 2 * time.Minute}
 		os.Exit(h.command(os.Args[1:]))
 	}
 	flag.Usage = func() {

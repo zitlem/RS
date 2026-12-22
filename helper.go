@@ -37,6 +37,7 @@ type helper struct {
 	out, errOut io.Writer
 	wait        time.Duration // how long to wait for the person to accept
 	pause       time.Duration
+	newLink     time.Duration // how long to keep trying a link whose name is not known yet
 }
 
 type savedSession struct {
@@ -98,8 +99,22 @@ func (h helper) connect(url, code string) (int, error) {
 	var asked struct {
 		RequestID string `json:"request_id"`
 	}
-	if err := request(url+"/connect", "", map[string]string{"code": code}, &asked); err != nil {
-		return 1, err
+	// A link that was just made can take a while to be known. Nothing has reached
+	// them yet when the name is not found, so asking again is safe.
+	for began, said := time.Now(), false; ; time.Sleep(h.pause) {
+		err := request(url+"/connect", "", map[string]string{"code": code}, &asked)
+		var lookup *net.DNSError
+		if errors.As(err, &lookup) && time.Since(began) < h.newLink {
+			if !said {
+				said = true
+				fmt.Fprintln(h.out, "Waiting for the new link to start working...")
+			}
+			continue
+		}
+		if err != nil {
+			return 1, err
+		}
+		break
 	}
 	fmt.Fprintln(h.out, "Waiting for them to accept...")
 	for deadline := time.Now().Add(h.wait); time.Now().Before(deadline); time.Sleep(h.pause) {

@@ -51,6 +51,7 @@ function open(accepted) {
   if (typeof buildBar === "function") buildBar(); // touch.js loads after a saved session opens
   tick();
   watchLink();
+  home();
   tab(session.screen ? "screen" : "commands");
 }
 
@@ -112,14 +113,30 @@ function show(text, kind) {
   $("screen").scrollTop = $("screen").scrollHeight;
 }
 
+// remember keeps the folder a command ended in, so the next one starts there.
+function remember(folder) {
+  if (!session || !folder) return;
+  session.folder = folder;
+  sessionStorage.setItem("rsd", JSON.stringify(session));
+  $("folder").textContent = folder;
+}
+
+// home asks where commands start, to show it before the first one.
+async function home() {
+  if (session.folder) return remember(session.folder);
+  const reply = await call("run", { command: "", folder: "" }).catch(() => null);
+  if (reply && reply.status === 200 && session && !session.folder) remember(reply.body.folder);
+}
+
 async function run(command) {
   history.push(command);
   place = history.length;
-  show("> " + command, "command");
+  show((session.folder || "") + "> " + command, "command");
   $("command").value = "";
   $("go").disabled = true;
   try {
-    const reply = await call("run", { command, timeout: 90 });
+    const reply = await call("run", { command, timeout: 90, folder: session.folder || "" });
+    if (reply.status === 200) remember(reply.body.folder);
     if (reply.status !== 200) {
       show(problem(reply), "error");
     } else {

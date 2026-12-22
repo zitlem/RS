@@ -98,3 +98,12 @@ func TestPlainErrors(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestConnectWaitsForANewLink(t *testing.T) {
+	h, screen := testHelper(t)
+	h.newLink = 200 * time.Millisecond
+	code := h.command([]string{"connect", "http://nothing-here.invalid", "ABCD2345"})
+	if code != 1 || !strings.Contains(screen.String(), "Waiting for the new link") {
+		t.Fatal(code, screen)
+	}
+}
