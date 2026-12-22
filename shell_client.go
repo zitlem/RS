@@ -13,41 +13,6 @@ import (
 	"golang.org/x/term"
 )
 
-const folderMark = "__rsd_folder__"
-
-func quoteSh(s string) string         { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-func quotePowerShell(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
-
-// inFolder wraps a command so that it runs in folder and then says where it ended up.
-func inFolder(shell, folder, command string) string {
-	mark := folderMark + secret(4)
-	if shell == "powershell" {
-		where := "$HOME"
-		if folder != "" {
-			where = quotePowerShell(folder)
-		}
-		return "#" + mark + "\nSet-Location -LiteralPath " + where + "\n$rsdOk = $true\ntry {\n" + command +
-			"\n$rsdOk = $?\n} finally {\n\"`n" + mark + "$((Get-Location).ProviderPath)\"\n}\nif (-not $rsdOk) { exit 1 }"
-	}
-	where := `"$HOME"`
-	if folder != "" {
-		where = quoteSh(folder)
-	}
-	// The trap still reports the folder when the command itself calls exit.
-	return "#" + mark + "\ntrap 'printf \"\\n" + mark + "%s\" \"$PWD\"' EXIT\ncd " + where + "\n" + command
-}
-
-// outcome splits a reply into what the command printed and the folder it left off in.
-func outcome(wrapped, stdout string) (output, folder string) {
-	mark, _, _ := strings.Cut(strings.TrimPrefix(wrapped, "#"), "\n")
-	at := strings.LastIndex(stdout, mark)
-	if at < 0 {
-		return stdout, ""
-	}
-	output = strings.TrimSuffix(strings.TrimSuffix(stdout[:at], "\n"), "\r")
-	return output, strings.TrimSpace(stdout[at+len(mark):])
-}
-
 type remoteShell struct {
 	h       helper
 	session savedSession
@@ -55,17 +20,15 @@ type remoteShell struct {
 }
 
 func (r *remoteShell) do(command string) (int, error) {
-	wrapped := inFolder(r.session.Shell, r.folder, command)
 	var reply result
-	body := map[string]any{"command": wrapped, "timeout": maxSeconds}
+	body := map[string]any{"command": command, "timeout": maxSeconds, "folder": r.folder}
 	if err := request(r.session.URL+"/run", r.session.Token, body, &reply); err != nil {
 		return 1, err
 	}
-	output, folder := outcome(wrapped, reply.Stdout)
-	if folder != "" {
-		r.folder = folder
+	if reply.Folder != "" {
+		r.folder = reply.Folder
 	}
-	if output != "" {
+	if output := reply.Stdout; output != "" {
 		fmt.Fprint(r.h.out, strings.TrimSuffix(output, "\n")+"\n")
 	}
 	io.WriteString(r.h.errOut, reply.Stderr)
@@ -125,6 +88,9 @@ func (h helper) shell(read func(prompt string) (string, error)) (int, error) {
 	r := &remoteShell{h: h, session: session}
 	if _, err := r.do(""); err != nil { // finds their home folder
 		return 1, err
+	}
+	if r.folder == "" {
+		fmt.Fprintln(h.errOut, "Their RSD is too old to remember folders; each command starts fresh.")
 	}
 	fmt.Fprintf(h.errOut, "Commands run in %s on their computer. \"gui\" shows the screen, \"exit\" leaves.\n", session.Shell)
 	last := 0

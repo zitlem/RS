@@ -22,7 +22,7 @@ func lines(all ...string) func(string) (string, error) {
 }
 
 func TestShellKeepsTheFolder(t *testing.T) {
-	_, server, _ := testSession(true)
+	_, server, window := testSession(true)
 	defer server.Close()
 	h, screen := testHelper(t)
 	if code := h.command([]string{"connect", server.URL, "ABCD2345"}); code != 0 {
@@ -47,6 +47,12 @@ func TestShellKeepsTheFolder(t *testing.T) {
 	got := screen.String()
 	if !strings.Contains(got, "marker-two") || !strings.Contains(got, "still-there") || strings.Contains(got, folderMark) {
 		t.Fatalf("%q", got)
+	}
+	// Their window shows what was typed, not the lines added around it.
+	log := window.String()
+	if !strings.Contains(log, "echo marker-two") || !strings.Contains(log, "it's here): exit 3") ||
+		strings.Contains(log, folderMark) || strings.Contains(log, "trap ") || strings.Contains(log, "finally") {
+		t.Fatal(log)
 	}
 }
 
@@ -80,5 +86,15 @@ func TestGUIHandsOverOnce(t *testing.T) {
 	}
 	if !strings.HasPrefix(first, server.URL+"/#token=") || second != "" || time.Since(began) > 10*time.Second {
 		t.Fatal(first, second)
+	}
+}
+
+func TestPlainErrors(t *testing.T) {
+	raw := "#< CLIXML\r\n<Objs Version=\"1.1.0.1\" xmlns=\"x\"><S S=\"Error\">nope : &lt;bad&gt;_x000D__x000A_</S><S S=\"Error\">At line:1_x000D__x000A_</S></Objs>"
+	if got := plainErrors(raw); got != "nope : <bad>\nAt line:1\n" {
+		t.Fatalf("%q", got)
+	}
+	if got := plainErrors("ordinary <Objs> text"); got != "ordinary <Objs> text" {
+		t.Fatalf("%q", got)
 	}
 }

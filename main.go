@@ -181,8 +181,9 @@ func (s *session) command(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Command string `json:"command"`
-		Timeout int    `json:"timeout"`
+		Command string  `json:"command"`
+		Timeout int     `json:"timeout"`
+		Folder  *string `json:"folder"` // run there, and say where it ended up
 	}
 	if !decode(w, r, &body) {
 		return
@@ -198,9 +199,27 @@ func (s *session) command(w http.ResponseWriter, r *http.Request) {
 		seconds = 60
 	}
 	seconds = max(1, min(seconds, maxSeconds))
-	s.log.add("COMMAND: %s", body.Command)
-	res := s.run(s.ctx, body.Command, time.Duration(seconds)*time.Second)
-	s.log.add("  finished, exit code %d", res.ExitCode)
+	command, mark := body.Command, ""
+	if body.Folder != nil {
+		mark = folderMark + secret(4)
+		command = inFolder(shellName, *body.Folder, body.Command, mark)
+	}
+	switch {
+	case body.Folder == nil || *body.Folder == "" && body.Command != "":
+		s.log.add("COMMAND: %s", body.Command)
+	case body.Command != "":
+		s.log.add("COMMAND (in %s): %s", *body.Folder, body.Command)
+	}
+	res := s.run(s.ctx, command, time.Duration(seconds)*time.Second)
+	if body.Folder != nil {
+		res.Stdout, res.Folder = outcome(mark, res.Stdout)
+		if res.Folder == "" {
+			res.Folder = *body.Folder
+		}
+	}
+	if body.Command != "" {
+		s.log.add("  finished, exit code %d", res.ExitCode)
+	}
 	reply(w, 200, res)
 }
 
