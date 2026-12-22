@@ -93,6 +93,11 @@ On Windows, download `rsd-windows-amd64.exe` from the
 [latest release](https://github.com/zitlem/RSD/releases/latest). Send PowerShell to
 Windows and shell commands to Mac and Linux; `connect` says which.
 
+`./rsd shell` gives a prompt that works much like SSH: type commands, and the folder you
+change to is remembered. Variables are not, and nothing can ask you for input. `./rsd gui`
+(or typing `gui` at that prompt) opens their screen, mouse and keyboard in a window of its
+own, using Chrome or Edge, on the same session.
+
 `./rsd get <their file>` takes a copy of a file, `./rsd put <your file>` sends one to their
 Downloads folder and `./rsd end` finishes the session.
 
@@ -131,7 +136,8 @@ Watch what an assistant does: text on their screen could try to steer it.
 
 ## Build and release
 
-The program is Go. It has two dependencies: `purego` calls the macOS functions and `xgb` talks to X11. `go test ./...` tests it and `./build.sh` builds
+The program is Go. Its dependencies are `purego`, which calls the macOS functions, `xgb`, which talks to X11, and
+`golang.org/x/term`, for line editing. `go test ./...` tests it and `./build.sh` builds
 every system into `dist/`, with `rsd.sh` and `rsd.ps1`, which the paste lines fetch from
 the latest release. Pushing a tag such as `v1.0.0` makes GitHub Actions test on Windows,
 Mac and Linux and publish the release. To check that a downloaded binary was built from

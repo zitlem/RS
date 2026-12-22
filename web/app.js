@@ -374,5 +374,23 @@ const wrap = () => $("screen").classList.toggle("wrap", $("wrap").checked);
 $("wrap").addEventListener("change", () => { localStorage.setItem("rsd-wrap", $("wrap").checked ? "1" : "0"); wrap(); });
 wrap();
 
+// "rsd gui" passes its session after the # in the address, which is never sent to a server.
+async function takeOver(token) {
+  const reply = await fetch("alive", { headers: { "X-Support-Token": token }, cache: "no-store" });
+  const body = await reply.json().catch(() => ({}));
+  if (!reply.ok) {
+    $("note").textContent = "That session is over. Enter the code to ask again.";
+    return;
+  }
+  open({ token, system: body.system, shell: body.shell, screen: body.screen, control: body.control,
+    ends: Date.now() + body.seconds_left * 1000 });
+}
+
+const passed = new URLSearchParams(location.hash.slice(1)).get("token");
 const saved = JSON.parse(sessionStorage.getItem("rsd") || "null");
-if (saved && saved.ends > Date.now()) open(saved);
+if (passed) {
+  window.history.replaceState(null, "", location.pathname); // keep the token out of the address
+  takeOver(passed);
+} else if (saved && saved.ends > Date.now()) {
+  open(saved);
+}

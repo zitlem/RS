@@ -25,6 +25,7 @@ rsd-windows-amd64.exe.
 
     ./rsd connect LINK CODE            # waits for them to accept, and says which shell
     ./rsd run "whoami"                 # prints the output; exits with the command's code
+    printf 'cd /tmp\nls\n' | ./rsd shell  # several commands, keeping the folder
     ./rsd run "sleep 80" 90            # with a time limit in seconds, at most 90
 
 The command line runs commands only.

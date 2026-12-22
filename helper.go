@@ -19,6 +19,8 @@ import (
 const usage = `Usage:
   rsd [-minutes 60]                   get help: show a link and a code
   rsd connect <link> <code>           help someone: connect to their computer
+  rsd shell                          type commands there, like ssh
+  rsd gui                            see and control their screen in a window
   rsd run "<command>" [timeout secs]  run a command there
   rsd get <their file> [save as]      take a copy of a file
   rsd put <your file> [their folder]  send a file (to their Downloads folder)
@@ -40,6 +42,7 @@ type helper struct {
 type savedSession struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
+	Shell string `json:"shell"` // what their commands run in
 }
 
 type httpError struct {
@@ -115,7 +118,7 @@ func (h helper) connect(url, code string) (int, error) {
 		}
 		switch reply.State {
 		case "accepted":
-			if err := h.save(savedSession{url, reply.Token}); err != nil {
+			if err := h.save(savedSession{url, reply.Token, reply.Shell}); err != nil {
 				return 1, err
 			}
 			fmt.Fprintf(h.out, "Accepted. %d seconds left.\nTheir system: %s. Send %s commands.\n",
@@ -199,6 +202,10 @@ func (h helper) command(args []string) int {
 		code, err = h.get(args[1], append(args, "")[2])
 	case args[0] == "put" && (len(args) == 2 || len(args) == 3):
 		code, err = h.put(args[1], append(args, "")[2])
+	case args[0] == "shell" && len(args) == 1:
+		code, err = h.shell(lineReader(os.Stdin))
+	case args[0] == "gui" && len(args) == 1:
+		code, err = h.gui()
 	case args[0] == "end" && len(args) == 1:
 		code, err = h.end()
 	default:
