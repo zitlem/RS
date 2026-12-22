@@ -18,7 +18,7 @@ import (
 
 const usage = `Usage:
   rsd [-minutes 60]                   get help: show a link and a code
-  rsd connect <link> <code>           help someone: connect to their computer
+  rsd connect [-ai] <link> <code>     help someone: connect (-ai says an AI is asking)
   rsd run "<command>" [timeout secs]  run a command there
   rsd mcp                             give an AI assistant these as tools
 
@@ -181,6 +181,9 @@ func (h helper) run(command string, timeout int) (int, error) {
 // command handles "connect" and "run".
 func (h helper) command(args []string) int {
 	code, err := 2, error(nil)
+	if len(args) == 4 && args[0] == "connect" && args[1] == "-ai" {
+		h.assistant, args = true, append(args[:1:1], args[2:]...)
+	}
 	switch {
 	case args[0] == "connect" && len(args) == 3:
 		code, err = h.connect(args[1], args[2])

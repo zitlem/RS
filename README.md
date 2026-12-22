@@ -79,6 +79,9 @@ chmod +x rsd
 ./rsd run "uname -a"
 ```
 
+The terminal runs commands only. An AI assistant should use `connect -ai`, so the person is
+told who is asking.
+
 On Windows, download `rsd-windows-amd64.exe` from the
 [latest release](https://github.com/zitlem/RSD/releases/latest). Send PowerShell to
 Windows and shell commands to Mac and Linux; `connect` says which.
