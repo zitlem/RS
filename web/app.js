@@ -49,7 +49,41 @@ function open(accepted) {
   $("drive").hidden = !session.control;
   $("canvas").classList.toggle("driving", driving());
   tick();
+  watchLink();
   tab(session.screen ? "screen" : "commands");
+}
+
+// watchLink notices when their window is closed or the tunnel drops.
+async function watchLink() {
+  let missed = 0;
+  while (session) {
+    const reply = await call("alive").catch(() => null);
+    if (!session) return;
+    if (reply && reply.status === 200 && "seconds_left" in reply.body) {
+      missed = 0;
+      session.ends = Date.now() + reply.body.seconds_left * 1000;
+      $("ended").hidden = true;
+    } else if ((reply && reply.status === 403) || session.ends <= Date.now() || ++missed >= 3) {
+      return finish();
+    } else {
+      $("ended").textContent = "Lost contact. Trying again...";
+      $("ended").hidden = false;
+    }
+    await pause(missed ? 2000 : 4000);
+  }
+}
+
+function finish() {
+  letGo();
+  queue = [];
+  session = null;
+  watching++; // stops the screen view
+  sessionStorage.removeItem("rs");
+  $("left").textContent = "Ended";
+  $("ended").textContent = "Access has ended. To connect again, ask them for a new link and code.";
+  $("ended").hidden = false;
+  $("shell").classList.add("over");
+  $("command").disabled = $("go").disabled = true;
 }
 
 function tick() {
@@ -87,7 +121,7 @@ async function run(command) {
   } catch {
     show("Could not reach the computer. Access may have ended.", "error");
   }
-  $("go").disabled = false;
+  $("go").disabled = !session;
 }
 
 // Screen view. It only asks while the tab is showing.
@@ -101,7 +135,7 @@ function tab(name) {
   $("tab-screen").setAttribute("aria-pressed", view);
   $("tab-commands").setAttribute("aria-pressed", !view);
   watching++;
-  if (view) watch(watching);
+  if (view && session) watch(watching);
   else $("command").focus();
 }
 
@@ -119,6 +153,7 @@ async function draw(data) {
   const ready = await Promise.all(tiles);
   if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
   for (const [picture, x, y] of ready) canvas.getContext("2d").drawImage(picture, x, y);
+  if (touching()) layout();
   return count;
 }
 
@@ -127,7 +162,7 @@ async function watch(mine) {
   let since = Date.now();
   let updates = 0;
   let size = 0;
-  while (mine === watching && session.ends > Date.now()) {
+  while (session && mine === watching && session.ends > Date.now()) {
     if (document.hidden) {
       await pause(500);
       continue;

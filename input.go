@@ -57,7 +57,7 @@ var namedKeys = map[string]key{
 	"ContextMenu": {0x5D, true}, "CapsLock": {0x14, false}, "Escape": {0x1B, false}, "Space": {0x20, false},
 	"PageUp": {0x21, true}, "PageDown": {0x22, true}, "End": {0x23, true}, "Home": {0x24, true},
 	"ArrowLeft": {0x25, true}, "ArrowUp": {0x26, true}, "ArrowRight": {0x27, true}, "ArrowDown": {0x28, true},
-	"Insert": {0x2D, true}, "Delete": {0x2E, true}, "PrintScreen": {0x2C, true},
+	"ScrollLock": {0x91, false}, "Pause": {0x13, false}, "Insert": {0x2D, true}, "Delete": {0x2E, true}, "PrintScreen": {0x2C, true},
 	"Semicolon": {0xBA, false}, "Equal": {0xBB, false}, "Comma": {0xBC, false}, "Minus": {0xBD, false},
 	"Period": {0xBE, false}, "Slash": {0xBF, false}, "Backquote": {0xC0, false}, "BracketLeft": {0xDB, false},
 	"Backslash": {0xDC, false}, "BracketRight": {0xDD, false}, "Quote": {0xDE, false},

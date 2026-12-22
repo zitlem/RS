@@ -51,6 +51,10 @@ code they sent you:
 ./rs run "uname -a"
 ```
 
+On a phone, the screen works as a touchpad: drag to move the pointer, tap to click,
+long-press or two-finger tap to right click, tap then drag to drag, two fingers to scroll
+and pinch to zoom. The bar below has the keyboard and special keys.
+
 Send PowerShell to Windows and shell commands to Mac and Linux; `connect` says which.
 Each command may run for up to 90 seconds. To transfer a file, use a command.
 

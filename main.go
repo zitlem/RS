@@ -138,11 +138,12 @@ func (s *session) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /connect", s.connect)
 	mux.HandleFunc("GET /connect/{id}", s.status)
+	mux.HandleFunc("GET /alive", s.alive)
 	mux.HandleFunc("POST /run", s.command)
 	mux.HandleFunc("GET /screen", s.screen)
 	mux.HandleFunc("POST /input", s.control)
 	files := page()
-	for _, path := range []string{"GET /{$}", "GET /app.js", "GET /style.css"} {
+	for _, path := range []string{"GET /{$}", "GET /app.js", "GET /touch.js", "GET /style.css"} {
 		mux.Handle(path, files)
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { fail(w, 404, "not found") })
@@ -219,6 +220,18 @@ func (s *session) status(w http.ResponseWriter, r *http.Request) {
 		"screen":       s.grab != nil,
 		"control":      s.input != nil,
 	})
+}
+
+// alive lets the helper's page notice that access has ended.
+func (s *session) alive(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	allowed := s.state == "accepted" && equal(r.Header.Get("X-Support-Token"), s.token)
+	s.mu.Unlock()
+	if !allowed || s.ctx.Err() != nil || !time.Now().Before(s.deadline) {
+		fail(w, 403, "access has ended")
+		return
+	}
+	reply(w, 200, map[string]int{"seconds_left": int(time.Until(s.deadline).Seconds())})
 }
 
 func (s *session) command(w http.ResponseWriter, r *http.Request) {

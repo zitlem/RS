@@ -78,7 +78,12 @@ func TestAcceptThenRun(t *testing.T) {
 		t.Fatal("command was not logged:", screen)
 	}
 
+	status, body = call(t, "GET", server.URL+"/alive", s.token, "")
+	want(t, status, 200, body, "seconds_left")
+
 	s.deadline = time.Now()
+	status, body = call(t, "GET", server.URL+"/alive", s.token, "")
+	want(t, status, 403, body, "ended")
 	status, body = call(t, "POST", server.URL+"/run", s.token, `{"command":"echo late"}`)
 	want(t, status, 403, body, "ended")
 }
@@ -156,7 +161,7 @@ func TestNewCodeAndLink(t *testing.T) {
 func TestPage(t *testing.T) {
 	_, server, _ := testSession(true)
 	defer server.Close()
-	for path, part := range map[string]string{"/": "Enter the code", "/app.js": "X-Support-Token", "/style.css": "color-scheme"} {
+	for path, part := range map[string]string{"/": "Enter the code", "/app.js": "X-Support-Token", "/touch.js": "Touchpad", "/style.css": "color-scheme"} {
 		status, body := call(t, "GET", server.URL+path, "", "")
 		want(t, status, 200, body, part)
 	}

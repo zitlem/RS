@@ -5,7 +5,7 @@ body { margin: 0; font: 15px/1.4 system-ui, sans-serif; }
 #join { max-width: 22rem; margin: 15vh auto; padding: 0 1rem; }
 input, textarea, button { font: inherit; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 6px; }
 #join input { width: 100%; margin-bottom: .6rem; text-transform: uppercase; }
-main { display: flex; flex-direction: column; height: 100dvh; padding: .7rem; }
+main { display: flex; flex-direction: column; height: var(--height, 100dvh); padding: .7rem; }
 header { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .5rem; }
 #screen { flex: 1; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: .6rem; }
 pre { margin: 0 0 .6rem; white-space: pre; width: max-content; min-width: 100%; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; }
@@ -23,3 +23,17 @@ nav button[aria-pressed="true"] { background: #48f; color: #fff; }
 header { align-items: center; flex-wrap: wrap; }
 #send { display: flex; gap: .5rem; margin-top: .6rem; }
 textarea { flex: 1; resize: vertical; font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+#typing { position: fixed; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; }
+.touch main { padding: .3rem; }
+.touch header { font-size: 12px; padding-bottom: .2rem; }
+.touch #system, .touch section > p label:first-of-type, .touch section p:last-child:not(:first-child) { display: none; }
+.touch section p { margin: .2rem 0; }
+.touch #frame { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.touch canvas { position: absolute; left: 0; top: 0; max-width: none; max-height: none; transform-origin: 0 0; }
+#cursor { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 2px solid #48f; border-radius: 50%; box-shadow: 0 0 0 1px #fff; pointer-events: none; }
+.row { display: flex; gap: .3rem; overflow-x: auto; padding-top: .3rem; }
+.row button { flex: 1 0 auto; min-width: 2.8rem; padding: .45rem .5rem; font-size: 13px; }
+.row button[aria-pressed="true"] { background: #48f; color: #fff; }
+#ended { margin: .3rem 0; padding: .5rem .7rem; border: 1px solid #d33; border-radius: 6px; color: #d33; }
+.over #frame, .over #bar { opacity: .35; pointer-events: none; }
