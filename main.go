@@ -117,6 +117,11 @@ type session struct {
 	viewing sync.Mutex                  // guards shown and viewed
 	shown   *image.RGBA                 // what the helper's page has now
 	viewed  time.Time
+
+	input   func(event) error // nil where control is not available
+	typing  sync.Mutex        // guards pressed and typed
+	pressed held
+	typed   time.Time
 }
 
 func reply(w http.ResponseWriter, status int, body any) {
@@ -135,6 +140,7 @@ func (s *session) handler() http.Handler {
 	mux.HandleFunc("GET /connect/{id}", s.status)
 	mux.HandleFunc("POST /run", s.command)
 	mux.HandleFunc("GET /screen", s.screen)
+	mux.HandleFunc("POST /input", s.control)
 	files := page()
 	for _, path := range []string{"GET /{$}", "GET /app.js", "GET /style.css"} {
 		mux.Handle(path, files)
@@ -211,6 +217,7 @@ func (s *session) status(w http.ResponseWriter, r *http.Request) {
 		"system":       runtime.GOOS + "/" + runtime.GOARCH,
 		"shell":        shellName,
 		"screen":       s.grab != nil,
+		"control":      s.input != nil,
 	})
 }
 
@@ -313,7 +320,10 @@ func start(minutes int, dir string) error {
 	ctx, cancel := context.WithDeadline(stopped, deadline)
 	defer cancel()
 	s := &session{ctx: ctx, deadline: deadline, code: newCode(), log: journal,
-		ask: prompter(os.Stdin, question), run: runCommand, grab: grabScreen, state: "idle"}
+		ask: prompter(os.Stdin, question), run: runCommand, grab: grabScreen, input: inputEvent, state: "idle"}
+	if s.input != nil {
+		defer s.release()
+	}
 	server := &http.Server{Handler: s.handler(), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 30 * time.Second, ErrorLog: log.New(io.Discard, "", 0)}
 	defer server.Close()

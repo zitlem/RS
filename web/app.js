@@ -31,7 +31,7 @@ async function connect(code) {
     if (reply.body.state === "denied") return "They said no.";
     if (reply.body.state === "accepted") {
       open({ token: reply.body.token, system: reply.body.system, shell: reply.body.shell,
-        screen: reply.body.screen, ends: Date.now() + reply.body.seconds_left * 1000 });
+        screen: reply.body.screen, control: reply.body.control, ends: Date.now() + reply.body.seconds_left * 1000 });
       return "";
     }
   }
@@ -46,6 +46,8 @@ function open(accepted) {
   $("shell").hidden = false;
   $("system").textContent = "Connected: " + session.system + ". Commands run in " + session.shell + ".";
   $("tabs").hidden = !session.screen;
+  $("drive").hidden = !session.control;
+  $("canvas").classList.toggle("driving", driving());
   tick();
   tab(session.screen ? "screen" : "commands");
 }
@@ -92,6 +94,7 @@ async function run(command) {
 let watching = 0;
 
 function tab(name) {
+  letGo();
   const view = name === "screen";
   $("view").hidden = !view;
   $("commands").hidden = view;
@@ -157,6 +160,119 @@ async function watch(mine) {
     }
   }
 }
+
+// Mouse and keyboard. One request is on its way at a time, so events stay in order.
+let queue = [];
+let sending = false;
+const down = { keys: new Set(), buttons: new Set() };
+const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+let pointer = { x: 0, y: 0 };
+
+const driving = () => Boolean(session && session.control && $("control").checked);
+
+function act(one) {
+  const last = queue[queue.length - 1];
+  if (one.t === "move" && last && last.t === "move") queue[queue.length - 1] = one; // only the newest position matters
+  else queue.push(one);
+  deliver();
+}
+
+async function deliver() {
+  if (sending) return;
+  sending = true;
+  while (queue.length) {
+    try {
+      const reply = await call("input", { events: queue.splice(0, 100) });
+      if (reply.status !== 200) $("status").textContent = "Not done: " + problem(reply) + ".";
+    } catch {
+      $("status").textContent = "Not done: could not reach the computer.";
+      queue = [];
+    }
+  }
+  sending = false;
+}
+
+// letGo releases everything held, for when the page stops seeing the keys come up.
+function letGo() {
+  for (const code of down.keys) act({ t: "key", code, down: false });
+  for (const b of down.buttons) act({ t: "up", b, ...pointer });
+  down.keys.clear();
+  down.buttons.clear();
+}
+
+function at(event) {
+  const canvas = $("canvas");
+  const box = canvas.getBoundingClientRect();
+  const scale = (value, shown, real) => Math.max(0, Math.min(real - 1, Math.round((value * real) / shown)));
+  return { x: scale(event.clientX - box.left, box.width, canvas.width), y: scale(event.clientY - box.top, box.height, canvas.height) };
+}
+
+$("canvas").addEventListener("pointerdown", (event) => {
+  if (!driving() || event.button > 2) return;
+  event.preventDefault();
+  $("canvas").focus({ preventScroll: true });
+  $("canvas").setPointerCapture(event.pointerId);
+  pointer = at(event);
+  down.buttons.add(event.button);
+  act({ t: "down", b: event.button, ...pointer });
+});
+
+$("canvas").addEventListener("pointerup", (event) => {
+  if (!down.buttons.delete(event.button)) return;
+  pointer = at(event);
+  act({ t: "up", b: event.button, ...pointer });
+});
+
+$("canvas").addEventListener("pointermove", (event) => {
+  if (!driving()) return;
+  pointer = at(event);
+  act({ t: "move", ...pointer });
+});
+
+$("canvas").addEventListener("pointercancel", letGo);
+$("canvas").addEventListener("contextmenu", (event) => driving() && event.preventDefault());
+
+$("canvas").addEventListener("wheel", (event) => {
+  if (!driving()) return;
+  event.preventDefault();
+  const unit = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 400 : 1.2; // lines, pages or pixels
+  const turn = (delta) => Math.max(-1200, Math.min(1200, Math.round(delta * unit)));
+  act({ t: "wheel", dx: turn(event.deltaX), dy: -turn(event.deltaY), ...at(event) });
+}, { passive: false });
+
+// A Mac's Command key works as Ctrl, so copy and paste feel the same.
+const keyName = (event) => (mac && event.code.startsWith("Meta") ? event.code.replace("Meta", "Control") : event.code);
+
+$("canvas").addEventListener("keydown", (event) => {
+  if (!driving()) return;
+  event.preventDefault();
+  const altGr = event.getModifierState("AltGraph");
+  const shortcut = !altGr && (event.ctrlKey || event.metaKey || (event.altKey && !mac));
+  if ([...event.key].length === 1 && !shortcut) {
+    act({ t: "text", s: event.key });
+    return;
+  }
+  const code = keyName(event);
+  if (!code || event.key === "Dead" || (altGr && /^(Control|Alt)/.test(code))) return;
+  down.keys.add(code);
+  act({ t: "key", code, down: true });
+});
+
+$("canvas").addEventListener("keyup", (event) => {
+  const code = keyName(event);
+  if (!down.keys.delete(code)) return;
+  event.preventDefault();
+  act({ t: "key", code, down: false });
+  // Macs do not report other keys coming up while Command is held.
+  if (mac && event.code.startsWith("Meta")) letGo();
+});
+
+$("canvas").addEventListener("blur", letGo);
+window.addEventListener("blur", letGo);
+$("control").addEventListener("change", () => {
+  if (!$("control").checked) letGo();
+  $("canvas").classList.toggle("driving", driving());
+});
 
 $("tab-screen").addEventListener("click", () => tab("screen"));
 $("tab-commands").addEventListener("click", () => tab("commands"));

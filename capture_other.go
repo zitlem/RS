@@ -6,3 +6,6 @@ import "image"
 
 // Screen view is not written for this system yet.
 var grabScreen func() (*image.RGBA, error)
+
+// Nor is control of the mouse and keyboard.
+var inputEvent func(event) error

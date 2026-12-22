@@ -20,8 +20,8 @@
     <nav id="tabs" hidden><button type="button" id="tab-screen">Screen</button> <button type="button" id="tab-commands">Commands</button></nav>
     <span><label><input type="checkbox" id="wrap"> Wrap</label> &nbsp; <span id="left"></span></span></header>
   <section id="view" hidden>
-    <p><span id="status"></span> <label><input type="checkbox" id="actual"> Actual size</label> (view only)</p>
-    <div id="frame"><canvas id="canvas" aria-label="Their screen"></canvas></div>
+    <p><span id="status"></span> <label><input type="checkbox" id="actual"> Actual size</label> <label id="drive" hidden><input type="checkbox" id="control" checked> Control</label></p>
+    <div id="frame"><canvas id="canvas" aria-label="Their screen" tabindex="0"></canvas></div>
   </section>
   <section id="commands">
   <div id="screen" aria-live="polite"></div>

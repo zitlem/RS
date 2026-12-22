@@ -16,7 +16,8 @@ pre.error { color: #d33; }
 section { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 section p { margin: .4rem 0; opacity: .65; font-size: 12px; }
 #frame { flex: 1; min-height: 0; overflow: auto; }
-canvas { max-width: 100%; max-height: 100%; }
+canvas { max-width: 100%; max-height: 100%; outline: 0; }
+canvas.driving { cursor: crosshair; touch-action: none; }
 #frame.actual canvas { max-width: none; max-height: none; }
 nav button[aria-pressed="true"] { background: #48f; color: #fff; }
 header { align-items: center; flex-wrap: wrap; }
