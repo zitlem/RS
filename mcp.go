@@ -24,7 +24,7 @@ type assistant struct {
 func newAssistant() *assistant {
 	said := &strings.Builder{}
 	return &assistant{said: said, gap: 30 * time.Millisecond, helper: helper{saved: &savedSession{},
-		out: said, errOut: said, wait: 5 * time.Minute, pause: 2 * time.Second, newLink: 2 * time.Minute}}
+		out: said, errOut: said, wait: 5 * time.Minute, pause: 2 * time.Second, newLink: 4 * time.Minute}}
 }
 
 type object = map[string]any

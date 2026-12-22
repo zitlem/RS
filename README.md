@@ -28,7 +28,8 @@ irm https://github.com/zitlem/RSD/releases/latest/download/rsd.ps1 | iex
 curl -fsSL https://github.com/zitlem/RSD/releases/latest/download/rsd.sh | bash
 ```
 
-1. It shows a **link** and a **code** and copies them. Paste that into a message to your
+1. It says it is preparing your link, which can take a few minutes while the new name
+   spreads. Then it shows a **link** and a **code** and copies them. Paste that into a message to your
    helper.
 2. When it asks, type `y` to let them in.
 3. Close the window to end access. It also ends by itself after 60 minutes. On Mac and Linux you can set another
