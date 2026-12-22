@@ -13,6 +13,7 @@ type result struct {
 	TimedOut bool   `json:"timed_out"`
 	Stdout   string `json:"stdout"`
 	Stderr   string `json:"stderr"`
+	Folder   string `json:"folder,omitempty"` // where it ended up, when asked for
 }
 
 // runCommand runs one command and kills it, with everything it started, when the
@@ -38,7 +39,7 @@ func runCommand(ctx context.Context, command string, limit time.Duration) result
 		return result{ExitCode: 1, Stderr: err.Error()}
 	}
 	cmd.Wait()
-	res := result{ExitCode: exitCode(cmd), Stdout: readOutput(out), Stderr: readOutput(errFile)}
+	res := result{ExitCode: exitCode(cmd), Stdout: readOutput(out), Stderr: plainErrors(readOutput(errFile))}
 	if ctx.Err() != nil {
 		res.ExitCode, res.TimedOut = 1, true
 	}

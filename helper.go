@@ -19,6 +19,8 @@ import (
 const usage = `Usage:
   rsd [-minutes 60]                   get help: show a link and a code
   rsd connect <link> <code>           help someone: connect to their computer
+  rsd shell                          type commands there, like ssh
+  rsd gui                            see and control their screen in a window
   rsd run "<command>" [timeout secs]  run a command there
   rsd get <their file> [save as]      take a copy of a file
   rsd put <your file> [their folder]  send a file (to their Downloads folder)
@@ -35,11 +37,13 @@ type helper struct {
 	out, errOut io.Writer
 	wait        time.Duration // how long to wait for the person to accept
 	pause       time.Duration
+	newLink     time.Duration // how long to keep trying a link whose name is not known yet
 }
 
 type savedSession struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
+	Shell string `json:"shell"` // what their commands run in
 }
 
 type httpError struct {
@@ -95,8 +99,22 @@ func (h helper) connect(url, code string) (int, error) {
 	var asked struct {
 		RequestID string `json:"request_id"`
 	}
-	if err := request(url+"/connect", "", map[string]string{"code": code}, &asked); err != nil {
-		return 1, err
+	// A link that was just made can take a while to be known. Nothing has reached
+	// them yet when the name is not found, so asking again is safe.
+	for began, said := time.Now(), false; ; time.Sleep(h.pause) {
+		err := request(url+"/connect", "", map[string]string{"code": code}, &asked)
+		var lookup *net.DNSError
+		if errors.As(err, &lookup) && time.Since(began) < h.newLink {
+			if !said {
+				said = true
+				fmt.Fprintln(h.out, "Waiting for the new link to start working...")
+			}
+			continue
+		}
+		if err != nil {
+			return 1, err
+		}
+		break
 	}
 	fmt.Fprintln(h.out, "Waiting for them to accept...")
 	for deadline := time.Now().Add(h.wait); time.Now().Before(deadline); time.Sleep(h.pause) {
@@ -115,7 +133,7 @@ func (h helper) connect(url, code string) (int, error) {
 		}
 		switch reply.State {
 		case "accepted":
-			if err := h.save(savedSession{url, reply.Token}); err != nil {
+			if err := h.save(savedSession{url, reply.Token, reply.Shell}); err != nil {
 				return 1, err
 			}
 			fmt.Fprintf(h.out, "Accepted. %d seconds left.\nTheir system: %s. Send %s commands.\n",
@@ -199,6 +217,10 @@ func (h helper) command(args []string) int {
 		code, err = h.get(args[1], append(args, "")[2])
 	case args[0] == "put" && (len(args) == 2 || len(args) == 3):
 		code, err = h.put(args[1], append(args, "")[2])
+	case args[0] == "shell" && len(args) == 1:
+		code, err = h.shell(lineReader(os.Stdin))
+	case args[0] == "gui" && len(args) == 1:
+		code, err = h.gui()
 	case args[0] == "end" && len(args) == 1:
 		code, err = h.end()
 	default:

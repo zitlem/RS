@@ -25,6 +25,7 @@ rsd-windows-amd64.exe.
 
     ./rsd connect LINK CODE            # waits for them to accept, and says which shell
     ./rsd run "whoami"                 # prints the output; exits with the command's code
+    printf 'cd /tmp\nls\n' | ./rsd shell  # several commands, keeping the folder
     ./rsd run "sleep 80" 90            # with a time limit in seconds, at most 90
 
 The command line runs commands only.
@@ -53,7 +54,8 @@ Send the token with every later request, as the header `X-Support-Token: TOKEN`.
     curl -s LINK/run -H 'X-Support-Token: TOKEN' -d '{"command":"whoami","timeout":60}'
     # {"exit_code":0,"timed_out":false,"stdout":"...","stderr":""}
 
-"shell" says what to send: powershell or a Unix shell. Each command starts fresh, cannot
+"shell" says what to send: powershell or a Unix shell. Each command starts fresh (send
+"folder" to run somewhere: "" is their home, and the reply's "folder" is where it ended), cannot
 ask for typing and may run for at most 90 seconds.
 
 ### 3. See the screen (only if "screen" is true)

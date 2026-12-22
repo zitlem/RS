@@ -102,7 +102,9 @@ func (s *session) alive(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	reply(w, 200, map[string]any{"seconds_left": int(time.Until(s.deadline).Seconds()), "asking": s.asking})
+	reply(w, 200, map[string]any{"seconds_left": int(time.Until(s.deadline).Seconds()), "asking": s.asking,
+		"system": runtime.GOOS + "/" + runtime.GOARCH, "shell": shellName,
+		"screen": s.grab != nil, "control": s.input != nil})
 }
 
 // more asks the person for another half hour. The answer shows up in seconds_left.

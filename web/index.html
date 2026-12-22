@@ -47,11 +47,12 @@
   </section>
   <section id="commands">
   <div id="screen" aria-live="polite"></div>
+  <p id="folder"></p>
   <form id="send">
     <textarea id="command" rows="1" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Command"></textarea>
     <button id="go">Run</button>
   </form>
-  <p>Enter runs, Shift+Enter adds a line, Up and Down recall. Each command starts fresh and has 90 seconds.</p>
+  <p>Enter runs, Shift+Enter adds a line, Up and Down recall. The folder is remembered, variables are not. Each command has 90 seconds.</p>
   </section>
 </main>
 <script src="app.js"></script>
