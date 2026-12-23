@@ -34,6 +34,8 @@ curl -fsSL https://github.com/zitlem/RSD/releases/latest/download/rsd.sh | bash
 2. When it asks, type `y` to let them in.
 3. Close the window to end access. It also ends by itself after 60 minutes. On Mac and Linux you can set another
    length, up to 240 minutes: end the line with `| bash -s -- -minutes 120`.
+   For 30 more minutes while it runs, type `+` and press Enter, up to 4 hours in all. The
+   window warns you 10 and 5 minutes before the end, and so does your helper's page.
 
 On a Mac the first time, allow Terminal under **Screen & System Audio Recording** and
 **Accessibility** in System Settings > Privacy & Security, then quit Terminal and paste the

@@ -10,6 +10,75 @@ import (
 
 const moreTime = 30 * time.Minute
 
+// warnAt are the times left at which the person is warned, the shortest first.
+var warnAt = []time.Duration{5 * time.Minute, 10 * time.Minute}
+
+// warning gives the minutes to warn about when the time left has gone from before
+// to now, or 0. More time raises what is left, so the warnings then come again.
+func warning(before, now time.Duration) int {
+	for _, at := range warnAt {
+		if before > at && now <= at && now > 0 {
+			return int(at / time.Minute)
+		}
+	}
+	return 0
+}
+
+// last is the latest the access may be extended to.
+func (s *session) last() time.Time { return s.started.Add(maxMinutes * time.Minute) }
+
+// addTime moves the deadline on, but never past last. The caller holds s.mu.
+func (s *session) addTime() {
+	s.deadline = s.deadline.Add(moreTime)
+	if s.deadline.After(s.last()) {
+		s.deadline = s.last()
+	}
+	if s.timer != nil {
+		s.timer.Reset(time.Until(s.deadline))
+	}
+	s.log.add("Access now ends at %s", s.deadline.Format("15:04"))
+}
+
+// keep is the person at this computer adding time, which needs nobody's approval.
+func (s *session) keep() {
+	over := s.over()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch {
+	case over:
+	case s.deadline.IsZero():
+		s.log.add("There is no time limit on this session")
+	case !s.deadline.Before(s.last()):
+		s.log.add("Access cannot last longer than 4 hours")
+	default:
+		s.addTime()
+	}
+}
+
+// warn tells the person when access is about to end, until the session is over.
+func (s *session) warn(every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	before := time.Until(s.ends())
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		deadline := s.ends()
+		now := time.Until(deadline)
+		if minutes := warning(before, now); minutes != 0 {
+			hint := ""
+			if deadline.Before(s.last()) {
+				hint = " Type + and press Enter for 30 more."
+			}
+			s.log.add("%d minutes left.%s", minutes, hint)
+		}
+		before = now
+	}
+}
+
 // allowed reports whether the request comes from the helper who was let in.
 func (s *session) allowed(r *http.Request) bool {
 	s.mu.Lock()
@@ -126,22 +195,21 @@ func (s *session) more(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	last := s.started.Add(maxMinutes * time.Minute)
 	switch {
 	case s.asking:
 		fail(w, 409, "they are being asked a question already")
 	case s.deadline.IsZero():
 		fail(w, 409, "there is no time limit on this session")
-	case !s.deadline.Before(last):
+	case !s.deadline.Before(s.last()):
 		fail(w, 409, "access cannot last longer than 4 hours; start again after that")
 	default:
 		s.asking = true
 		reply(w, 202, map[string]string{"state": "pending"})
-		go s.extend(last)
+		go s.extend()
 	}
 }
 
-func (s *session) extend(last time.Time) {
+func (s *session) extend() {
 	ctx, cancel := context.WithTimeout(s.ctx, 5*time.Minute)
 	defer cancel()
 	yes := s.ask(ctx, "Your helper asks for 30 more minutes. Allow it?") && !s.over()
@@ -152,14 +220,7 @@ func (s *session) extend(last time.Time) {
 		s.log.add("No extra time")
 		return
 	}
-	s.deadline = s.deadline.Add(moreTime)
-	if s.deadline.After(last) {
-		s.deadline = last
-	}
-	if s.timer != nil {
-		s.timer.Reset(time.Until(s.deadline))
-	}
-	s.log.add("Access now ends at %s", s.deadline.Format("15:04"))
+	s.addTime()
 }
 
 // end lets the helper finish, which closes the tunnel and stops the program.

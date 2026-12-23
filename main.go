@@ -224,12 +224,17 @@ func (s *session) command(w http.ResponseWriter, r *http.Request) {
 }
 
 // prompter asks the person yes or no. Anything typed before a question is asked
-// is thrown away, so an early keypress cannot let someone in.
-func prompter(input io.Reader) func(context.Context, string) bool {
+// is thrown away, so an early keypress cannot let someone in. A line with only +
+// calls more at any time, and never answers a question.
+func prompter(input io.Reader, more func()) func(context.Context, string) bool {
 	lines := make(chan string)
 	go func() {
 		scanner := bufio.NewScanner(input)
 		for scanner.Scan() {
+			if strings.TrimSpace(scanner.Text()) == "+" {
+				more()
+				continue
+			}
 			select {
 			case lines <- scanner.Text():
 			default: // nobody is asking
@@ -325,8 +330,10 @@ func start(minutes int, dir string, lan bool) error {
 		timer = time.AfterFunc(length, cancel)
 		defer timer.Stop()
 	}
-	s := &session{ctx: ctx, deadline: deadline, code: newCode(), log: journal, what: what,
-		started: started, timer: timer, stop: cancel, ask: prompter(os.Stdin), run: runCommand, grab: grabScreen, monitors: listMonitors, input: inputEvent, state: "idle"}
+	var s *session
+	s = &session{ctx: ctx, deadline: deadline, code: newCode(), log: journal, what: what,
+		started: started, timer: timer, stop: cancel, run: runCommand, grab: grabScreen, monitors: listMonitors, input: inputEvent, state: "idle"}
+	s.ask = prompter(os.Stdin, func() { s.keep() })
 	if s.input != nil {
 		defer s.release()
 	}
@@ -357,6 +364,9 @@ func start(minutes int, dir string, lan bool) error {
 		journal.add("No time limit")
 	}
 	fmt.Printf("\n  %s Log: %s\n\n", ends, logPath)
+	if minutes != 0 {
+		fmt.Printf("For 30 more minutes at any time, type + and press Enter.\n\n")
+	}
 	if !ready {
 		fmt.Printf("If the link does not open yet, wait a minute and try it again.\n\n")
 	}
@@ -368,6 +378,9 @@ func start(minutes int, dir string, lan bool) error {
 	}
 	journal.add("Waiting for the helper")
 	defer journal.add("Access ended")
+	if minutes != 0 {
+		go s.warn(time.Second)
+	}
 
 	select {
 	case <-ctx.Done():

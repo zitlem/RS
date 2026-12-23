@@ -207,3 +207,69 @@ func TestNoTimeLimitNeedsLocalMode(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestWarning(t *testing.T) {
+	m := time.Minute
+	for _, c := range []struct {
+		before, now time.Duration
+		want        int
+	}{
+		{11 * m, 10 * m, 10},
+		{6 * m, 5 * m, 5},
+		{9 * m, 8 * m, 0},
+		{60 * m, 4 * m, 5}, // the computer slept
+		{6 * m, -m, 0},
+		{3 * m, 2 * m, 0}, // a session shorter than the warnings
+	} {
+		if got := warning(c.before, c.now); got != c.want {
+			t.Errorf("warning(%v, %v) = %d, want %d", c.before, c.now, got, c.want)
+		}
+	}
+}
+
+func TestKeep(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := time.Now()
+	s := &session{ctx: ctx, started: started, deadline: started.Add(time.Hour), log: &journal{file: io.Discard}}
+	s.keep()
+	if got := s.ends().Sub(started); got != 90*time.Minute {
+		t.Fatalf("after one +: %v", got)
+	}
+	for range 10 {
+		s.keep()
+	}
+	if got := s.ends().Sub(started); got != maxMinutes*time.Minute {
+		t.Fatalf("past the limit: %v", got)
+	}
+	s.deadline = time.Time{}
+	s.keep()
+	if !s.ends().IsZero() {
+		t.Fatal("a session without a limit got one")
+	}
+	s.deadline = started.Add(-time.Second)
+	s.keep()
+	if !s.over() {
+		t.Fatal("an ended session was revived")
+	}
+}
+
+func TestPlusNeverAnswers(t *testing.T) {
+	reader, writer := io.Pipe()
+	defer writer.Close()
+	added := make(chan bool, 1)
+	ask := prompter(reader, func() { added <- true })
+	answer := make(chan bool)
+	go func() { answer <- ask(context.Background(), "Let them in?") }()
+	io.WriteString(writer, " + \n")
+	<-added
+	select {
+	case <-answer:
+		t.Fatal("+ answered the question")
+	case <-time.After(100 * time.Millisecond):
+	}
+	io.WriteString(writer, "y\n")
+	if !<-answer {
+		t.Fatal("y after + was not heard")
+	}
+}

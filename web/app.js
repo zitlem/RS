@@ -98,6 +98,7 @@ function finish() {
   $("shell").classList.add("over");
   $("command").disabled = $("go").disabled = $("more").disabled = $("end").disabled = true;
   notice("");
+  $("warning").hidden = true;
 }
 
 function tick() {
@@ -105,6 +106,10 @@ function tick() {
   const left = Math.max(0, Math.round((session.ends - Date.now()) / 1000));
   $("more").hidden = session.ends === noLimit;
   $("left").textContent = session.ends === noLimit ? "No time limit" : left ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " left" : "Time is up";
+  const warn = session.ends !== noLimit && left > 0 && left <= 600;
+  const text = warn ? "Less than " + (left <= 300 ? 5 : 10) + " minutes left. Press +30 min to ask for more." : "";
+  if ($("warning").textContent !== text) $("warning").textContent = text; // read out once, not every second
+  $("warning").hidden = !warn;
   setTimeout(tick, 1000);
 }
 

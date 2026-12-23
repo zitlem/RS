@@ -135,7 +135,7 @@ func TestLogHidesControlCharacters(t *testing.T) {
 func TestEarlyTypingDoesNotAccept(t *testing.T) {
 	reader, writer := io.Pipe()
 	defer writer.Close()
-	ask := prompter(reader)
+	ask := prompter(reader, func() {})
 	io.WriteString(writer, "y\n") // typed before anyone connected
 	time.Sleep(50 * time.Millisecond)
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
