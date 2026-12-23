@@ -105,7 +105,7 @@ writes over another. Their window lists every file sent or taken. With the comma
 
 ### More time, and finishing
 
-    curl -s -X POST LINK/more -H 'X-Support-Token: TOKEN'   # asks them for 30 more minutes (not needed if seconds_left is -1: no limit)
+    curl -s -X POST LINK/more -H 'X-Support-Token: TOKEN'   # asks them for 30 more minutes (not needed if seconds_left is -1: no limit; they can also add time themselves)
     curl -s -X POST LINK/end -H 'X-Support-Token: TOKEN'    # ends the session for good
 
 Do not end the session unless your user wants it ended.

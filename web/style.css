@@ -38,6 +38,7 @@ textarea { flex: 1; resize: vertical; font-family: ui-monospace, Menlo, Consolas
 .row { display: flex; gap: .3rem; overflow-x: auto; padding-top: .3rem; }
 .row button { flex: 1 0 auto; min-width: 2.8rem; padding: .45rem .5rem; font-size: 13px; }
 .row button[aria-pressed="true"] { background: #48f; color: #fff; }
+#warning { margin: .3rem 0; padding: .5rem .7rem; border: 1px solid #d80; border-radius: 6px; }
 #ended { margin: .3rem 0; padding: .5rem .7rem; border: 1px solid #d33; border-radius: 6px; color: #d33; }
 .over #frame, .over #bar { opacity: .35; pointer-events: none; }
 
