@@ -168,7 +168,7 @@ The program is Go. Its dependencies are `purego`, which calls the macOS function
 `golang.org/x/term`, for line editing. `go test ./...` tests it and `./build.sh` builds
 every system into `dist/`, with `rsd.sh` and `rsd.ps1`, which the paste lines fetch from
 the latest release. Pushing a tag such as `v1.0.0` makes GitHub Actions test on Windows,
-Mac and Linux and publish the release. To check that a downloaded binary was built from
+Mac and Linux and publish the release, even if a test fails; the release notes then say so. To check that a downloaded binary was built from
 this source:
 
 ```sh
